@@ -65,5 +65,28 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
     expect(
       AR_STRINGS.curriculum.selectedSubjectHeader('الفيزياء').trim().length,
     ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.curriculum.subjectProgressPercent(75).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .settingsBannerLabel('Africa/Cairo', 'السبت')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .recurringDeleteWarning('فيزياء')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .weekRangeSummary('2026-12-12', '2026-12-18')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .modifyOccurrenceTitle('فيزياء', '2026-12-15')
+        .trim().length,
+    ).toBeGreaterThan(0);
   });
 });

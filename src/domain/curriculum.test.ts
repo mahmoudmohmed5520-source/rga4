@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {
   computeSubjectProgress,
+  computeSubjectsProgressMap,
   DEFAULT_LESSON_STATUS,
+  getLessonStatusWeight,
   LESSON_STATUSES,
   planSubjectCascadeDeletion,
   planUnitCascadeDeletion,
@@ -200,7 +202,106 @@ describe('منطق الملف الدراسي والمواد والوحدات و�
     expect(progress).toEqual({
       totalLessons: 2,
       masteredLessons: 1,
+      hasLessons: true,
       completionPercent: 50,
+      displayLabel: '50%',
     });
+  });
+
+  it('يحسب تقدم المادة بأوزان متساوية للحالات السبع ويعرض "لا توجد دروس" للمادة الفارغة', () => {
+    const makeLesson = (
+      id: string,
+      subjectId: string,
+      status: (typeof LESSON_STATUSES)[number],
+    ): LessonRecord => ({
+      id,
+      subjectId,
+      title: `درس ${id}`,
+      status,
+      createdAt: '2026-12-15T10:00:00Z',
+      updatedAt: '2026-12-15T10:00:00Z',
+    });
+
+    // التحقق من تساوي الفروق بين أوزان الحالات السبع من 0% إلى 100%
+    expect(getLessonStatusWeight('لم يبدأ')).toBe(0);
+    expect(getLessonStatusWeight('تمت المذاكرة والفهم')).toBe(50);
+    expect(getLessonStatusWeight('مكتمل ومتقن')).toBe(100);
+    for (let i = 1; i < LESSON_STATUSES.length; i += 1) {
+      const step =
+        getLessonStatusWeight(LESSON_STATUSES[i]) -
+        getLessonStatusWeight(LESSON_STATUSES[i - 1]);
+      expect(step).toBeCloseTo(100 / 6, 6);
+    }
+
+    // 1. مادة بلا دروس: تعرض "لا توجد دروس" وليس 0%
+    expect(computeSubjectProgress([])).toEqual({
+      totalLessons: 0,
+      masteredLessons: 0,
+      hasLessons: false,
+      completionPercent: null,
+      displayLabel: 'لا توجد دروس',
+    });
+
+    // 2. درس واحد في منتصف الحالات ("تمت المذاكرة والفهم" = 50%)
+    expect(
+      computeSubjectProgress([makeLesson('s1', 'sub-phys', 'تمت المذاكرة والفهم')]),
+    ).toEqual({
+      totalLessons: 1,
+      masteredLessons: 0,
+      hasLessons: true,
+      completionPercent: 50,
+      displayLabel: '50%',
+    });
+
+    // 3. دروس بحالات مختلفة (متوسط أوزان: 1/6 + 3/6 + 5/6 -> 50%)
+    expect(
+      computeSubjectProgress([
+        makeLesson('m1', 'sub-phys', 'قيد الدراسة'),
+        makeLesson('m2', 'sub-phys', 'تمت المذاكرة والفهم'),
+        makeLesson('m3', 'sub-phys', 'يحتاج إلى مراجعة'),
+      ]),
+    ).toEqual({
+      totalLessons: 3,
+      masteredLessons: 0,
+      hasLessons: true,
+      completionPercent: 50,
+      displayLabel: '50%',
+    });
+
+    // 4. كل الدروس مكتملة ومتقنة (100%)
+    expect(
+      computeSubjectProgress([
+        makeLesson('d1', 'sub-phys', 'مكتمل ومتقن'),
+        makeLesson('d2', 'sub-phys', 'مكتمل ومتقن'),
+      ]),
+    ).toEqual({
+      totalLessons: 2,
+      masteredLessons: 2,
+      hasLessons: true,
+      completionPercent: 100,
+      displayLabel: '100%',
+    });
+
+    // 5. مواد متعددة في نفس الوقت
+    const thirdSubject: SubjectRecord = {
+      id: 'sub-chem',
+      name: 'الكيمياء',
+      createdAt: '2026-12-15T10:00:00Z',
+      updatedAt: '2026-12-15T10:00:00Z',
+    };
+    const multiMap = computeSubjectsProgressMap(
+      [sampleSubject, sampleOtherSubject, thirdSubject],
+      [
+        makeLesson('p1', 'sub-phys', 'مكتمل ومتقن'),
+        makeLesson('p2', 'sub-phys', 'مكتمل ومتقن'),
+        makeLesson('m1', 'sub-math', 'لم يبدأ'),
+        makeLesson('m2', 'sub-math', 'تم حل التدريبات'), // (0 + 66.67) / 2 = 33%
+      ],
+    );
+
+    expect(multiMap['sub-phys'].displayLabel).toBe('100%');
+    expect(multiMap['sub-math'].displayLabel).toBe('33%');
+    expect(multiMap['sub-chem'].displayLabel).toBe('لا توجد دروس');
+    expect(multiMap['sub-chem'].completionPercent).toBeNull();
   });
 });

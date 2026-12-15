@@ -143,7 +143,13 @@ export async function deleteSubjectCascade(
   await database.open();
   return database.transaction(
     'rw',
-    [database.subjects, database.units, database.lessons],
+    [
+      database.subjects,
+      database.units,
+      database.lessons,
+      database.recurringClasses,
+      database.classExceptions,
+    ],
     async () => {
       const subject = await database.subjects.get(subjectId);
       if (!subject) {
@@ -153,12 +159,32 @@ export async function deleteSubjectCascade(
         };
       }
 
-      const [units, lessons] = await Promise.all([
+      const [units, lessons, recurringClasses] = await Promise.all([
         database.units.where('subjectId').equals(subjectId).toArray(),
         database.lessons.where('subjectId').equals(subjectId).toArray(),
+        database.recurringClasses.where('subjectId').equals(subjectId).toArray(),
       ]);
 
       const plan = planSubjectCascadeDeletion(subjectId, units, lessons);
+      const recurringIds = recurringClasses.map((item) => item.id);
+
+      if (recurringIds.length > 0) {
+        await database.classExceptions
+          .where('recurringClassId')
+          .anyOf(recurringIds)
+          .delete();
+        await database.recurringClasses.bulkDelete(recurringIds);
+      }
+
+      // حذف الدروس الاستثنائية المرتبطة مباشرة بالمادة
+      const allExceptions = await database.classExceptions.toArray();
+      const addedSubjectExceptionIds = allExceptions
+        .filter((ex) => ex.subjectId === subjectId)
+        .map((ex) => ex.id);
+      if (addedSubjectExceptionIds.length > 0) {
+        await database.classExceptions.bulkDelete(addedSubjectExceptionIds);
+      }
+
       if (plan.lessonIdsToDelete.length > 0) {
         await database.lessons.bulkDelete(plan.lessonIdsToDelete);
       }

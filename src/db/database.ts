@@ -4,7 +4,6 @@ import {
   DEFAULT_WEEK_START_DAY,
   getCairoTodayDateOnly,
   type DateOnlyString,
-  type EgyptianWeekdayIndex,
   type StandardWeekdayIndex,
   type TimeOnlyString,
 } from '@/src/domain/cairoCalendar';
@@ -16,12 +15,18 @@ import {
   type SubjectRecord,
   type UnitRecord,
 } from '@/src/domain/curriculum';
+import {
+  type ClassExceptionRecord,
+  type RecurringClassRecord,
+} from '@/src/domain/weeklySchedule';
 import {AR_STRINGS} from '@/src/i18n/ar';
 
 export {
   LESSON_STATUSES,
+  type ClassExceptionRecord,
   type LessonRecord,
   type LessonStatus,
+  type RecurringClassRecord,
   type StudentProfileRecord,
   type SubjectRecord,
   type UnitRecord,
@@ -47,31 +52,6 @@ export const DEFAULT_APP_SETTINGS: DefaultCalendarSettings = {
 };
 
 const EXCLUDED_EXPORT_SETTING_KEYS = new Set(['geminiApiKey']);
-
-export interface RecurringClassRecord {
-  id: string;
-  subjectId: string;
-  lessonTitle: string;
-  teacherName?: string;
-  daysOfWeek: EgyptianWeekdayIndex[];
-  time?: TimeOnlyString;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ClassExceptionRecord {
-  id: string;
-  recurringClassId?: string;
-  type: 'modified' | 'cancelled' | 'added';
-  originalDate: DateOnlyString;
-  overrideDate?: DateOnlyString;
-  subjectId?: string;
-  lessonTitle?: string;
-  time?: TimeOnlyString;
-  notes?: string;
-  createdAt: string;
-}
 
 export interface TaskRecord {
   id: string;

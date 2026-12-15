@@ -769,8 +769,8 @@ export function CurriculumSection() {
                               >
                                 {subject.name}
                               </span>
-                              <span className="text-xs text-slate-400 tabular-nums shrink-0">
-                                {progress.completionPercent}%
+                              <span className="text-xs text-slate-300 tabular-nums shrink-0">
+                                {progress.displayLabel}
                               </span>
                             </div>
                             <p className="text-xs text-slate-400 tabular-nums">

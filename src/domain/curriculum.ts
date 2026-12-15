@@ -405,7 +405,18 @@ export function planUnitCascadeDeletion(
 export interface SubjectProgressSummary {
   totalLessons: number;
   masteredLessons: number;
-  completionPercent: number;
+  hasLessons: boolean;
+  completionPercent: number | null;
+  displayLabel: string;
+}
+
+export function getLessonStatusWeight(status: LessonStatus): number {
+  const index = LESSON_STATUSES.indexOf(status);
+  if (index <= 0) {
+    return 0;
+  }
+  const maxIndex = LESSON_STATUSES.length - 1;
+  return (index / maxIndex) * 100;
 }
 
 export function computeSubjectProgress(
@@ -416,12 +427,52 @@ export function computeSubjectProgress(
   const masteredLessons = lessons.filter(
     (lesson) => lesson.status === masteredStatus,
   ).length;
-  const completionPercent =
-    totalLessons === 0 ? 0 : Math.round((masteredLessons / totalLessons) * 100);
+
+  if (totalLessons === 0) {
+    return {
+      totalLessons: 0,
+      masteredLessons: 0,
+      hasLessons: false,
+      completionPercent: null,
+      displayLabel: AR_STRINGS.curriculum.noLessonsProgressLabel,
+    };
+  }
+
+  let totalWeight = 0;
+  for (const lesson of lessons) {
+    totalWeight += getLessonStatusWeight(lesson.status);
+  }
+
+  const completionPercent = Math.round(totalWeight / totalLessons);
 
   return {
     totalLessons,
     masteredLessons,
+    hasLessons: true,
     completionPercent,
+    displayLabel: AR_STRINGS.curriculum.subjectProgressPercent(completionPercent),
   };
+}
+
+export function computeSubjectsProgressMap(
+  subjects: readonly SubjectRecord[],
+  lessons: readonly LessonRecord[],
+): Record<string, SubjectProgressSummary> {
+  const lessonsBySubject = new Map<string, LessonRecord[]>();
+  for (const lesson of lessons) {
+    const bucket = lessonsBySubject.get(lesson.subjectId);
+    if (bucket) {
+      bucket.push(lesson);
+    } else {
+      lessonsBySubject.set(lesson.subjectId, [lesson]);
+    }
+  }
+
+  const progressMap: Record<string, SubjectProgressSummary> = {};
+  for (const subject of subjects) {
+    progressMap[subject.id] = computeSubjectProgress(
+      lessonsBySubject.get(subject.id) ?? [],
+    );
+  }
+  return progressMap;
 }

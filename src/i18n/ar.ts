@@ -218,6 +218,8 @@ export const AR_STRINGS = {
     },
     subjectStatsLine: (unitCount: number, lessonCount: number, masteredCount: number) =>
       `${unitCount} وحدة · ${lessonCount} درس · ${masteredCount} متقن`,
+    noLessonsProgressLabel: 'لا توجد دروس',
+    subjectProgressPercent: (percent: number) => `${percent}%`,
     selectedSubjectHeader: (subjectName: string) => `تفاصيل مادة: ${subjectName}`,
     unitsTitle: 'الفصول والوحدات',
     unitTitleLabel: 'اسم الوحدة / الفصل',
@@ -288,6 +290,92 @@ export const AR_STRINGS = {
       invalidEstimatedMinutes:
         'الوقت التقديري يجب أن يكون عددًا صحيحًا بين 1 و600 دقيقة.',
       lessonNotFound: 'الدرس المحدد غير موجود.',
+    },
+  },
+  subjectsTabs: {
+    tabListAria: 'أقسام إدارة المواد والجدول',
+    curriculumTab: 'المواد والوحدات والدروس',
+    weeklyScheduleTab: 'جدول الدروس الأسبوعي',
+  },
+  weeklySchedule: {
+    pageLoading: 'جارٍ تحميل جدول الدروس الأسبوعي من قاعدة البيانات...',
+    sectionTitle: 'جدول الدروس الأسبوعي المتكرر',
+    sectionSubtitle:
+      'أضف دروسك المتكررة أسبوعيًا حسب الأيام، وعدّل أو ألغِ موعدًا واحدًا أو أضف درسًا استثنائيًا دون التأثير على الأسبوع القادم.',
+    settingsBannerLabel: (timeZone: string, weekStartDayName: string) =>
+      `إعدادات التقويم المحفوظة: المنطقة الزمنية (${timeZone}) · بداية الأسبوع (${weekStartDayName})`,
+    settingsMissingWarning:
+      'تعذّر قراءة إعدادات التوقيت أو بداية الأسبوع من قاعدة البيانات؛ تأكد من حالة القاعدة في الإعدادات.',
+    noSubjectsWarning:
+      'أضف مادة واحدة على الأقل في تبويب «المواد والوحدات والدروس» قبل إضافة حصص متكررة أو استثنائية.',
+    recurringFormAddTitle: 'إضافة درس متكرر أسبوعيًا',
+    recurringFormEditTitle: 'تعديل قاعدة الدرس المتكرر',
+    subjectLabel: 'المادة',
+    subjectPlaceholder: 'اختر المادة',
+    lessonTitleLabel: 'اسم الدرس أو نوعه',
+    lessonTitlePlaceholder: 'مثال: شرح الفيزياء / حصة مراجعة',
+    teacherNameLabel: 'اسم المدرس (اختياري)',
+    teacherNamePlaceholder: 'مثال: أ. محمود حسن',
+    daysOfWeekLabel: 'الأيام التي يتكرر فيها الدرس',
+    timeLabel: 'الساعة (اختياري · HH:mm)',
+    timeHint:
+      'إذا لم تحدد ساعة، يُخزن الموعد كتاريخ يوم كامل (YYYY-MM-DD) دون ساعة محددة.',
+    notesLabel: 'ملاحظات (اختياري)',
+    notesPlaceholder: 'مثال: أونلاين أو سنتر / حل واجب الفصل الأول',
+    addRecurringButton: 'إضافة درس متكرر',
+    saveRecurringButton: 'حفظ تعديل التكرار',
+    recurringSavedNotice: 'تم حفظ قاعدة الدرس المتكرر في قاعدة البيانات.',
+    recurringDeletedNotice: 'تم حذف قاعدة الدرس المتكرر واستثناءاتها.',
+    recurringListTitle: 'قواعد الدروس المتكررة',
+    recurringListEmpty: 'لا توجد دروس متكررة مضافة بعد.',
+    recurringDeleteWarning: (lessonTitle: string) =>
+      `سيتم حذف قاعدة تكرار "${lessonTitle}" مع أي استثناءات مرتبطة بها.`,
+    weekViewTitle: 'جدول الأسبوع',
+    prevWeekButton: 'الأسبوع السابق',
+    currentWeekButton: 'الأسبوع الحالي',
+    nextWeekButton: 'الأسبوع التالي',
+    weekRangeSummary: (start: string, end: string) => `${start} إلى ${end}`,
+    addOneOffTitle: 'إضافة درس استثنائي ليوم محدد',
+    addOneOffButton: 'إضافة درس استثنائي',
+    oneOffDateLabel: 'تاريخ اليوم (YYYY-MM-DD)',
+    oneOffAddedNotice: 'تمت إضافة الدرس الاستثنائي لهذا اليوم فقط دون تكرار أسبوعي.',
+    dayEmptyLabel: 'لا توجد حصص مجدولة في هذا اليوم.',
+    fullDayLabel: 'يوم كامل (بدون ساعة محددة)',
+    sourceLabels: {
+      recurring: 'متكرر',
+      modified: 'معدّل لهذا الموعد',
+      added: 'استثنائي',
+    },
+    editOccurrenceAction: 'تعديل هذا الموعد فقط',
+    cancelOccurrenceAction: 'إلغاء هذا الموعد فقط',
+    restoreOccurrenceAction: 'استعادة الموعد',
+    deleteAddedOccurrenceAction: 'حذف الدرس الاستثنائي',
+    occurrenceModifiedNotice:
+      'تم حفظ تعديل هذا الموعد فقط ولن يتأثر موعد الأسبوع القادم.',
+    occurrenceCancelledNotice:
+      'تم إلغاء هذا الموعد فقط ولن تتأثر الأسابيع القادمة.',
+    occurrenceRestoredNotice: 'تمت استعادة الموعد إلى حالته المتكررة.',
+    occurrenceDeletedNotice: 'تم حذف الدرس الاستثنائي.',
+    modifyOccurrenceTitle: (lessonTitle: string, originalDate: string) =>
+      `تعديل موعد "${lessonTitle}" (${originalDate}) لهذا الأسبوع فقط`,
+    overrideDateLabel: 'التاريخ البديل للموعد (YYYY-MM-DD)',
+    saveOccurrenceEditButton: 'حفظ تعديل هذا الموعد',
+    cancelledSectionTitle: 'المواعيد الملغاة في هذا الأسبوع',
+    cancelledMarker: 'ملغى لهذا اليوم فقط',
+    validation: {
+      subjectRequired: 'يرجى اختيار المادة.',
+      subjectNotFound: 'المادة المحددة غير موجودة.',
+      lessonTitleRequired: 'يرجى إدخال اسم الدرس أو نوعه.',
+      daysRequired: 'يرجى اختيار يوم واحد على الأقل لتكرار الدرس.',
+      invalidDayIndex: 'يوم الأسبوع المحدد غير صالح.',
+      invalidTimeFormat: 'صيغة الساعة غير صالحة (المتوقع HH:mm مثل 16:30).',
+      invalidDateFormat: 'صيغة التاريخ غير صالحة (المتوقع YYYY-MM-DD).',
+      nonExistentDstTime:
+        'الوقت المحدد غير موجود في هذا اليوم بسبب انتقال التوقيت الصيفي.',
+      recurringNotFound: 'الدرس المتكرر المحدد غير موجود.',
+      exceptionDateMismatch:
+        'التاريخ الأصلي المحدد لا يقع ضمن أيام تكرار هذا الدرس.',
+      exceptionNotFound: 'الاستثناء المطلوب غير موجود.',
     },
   },
 } as const;

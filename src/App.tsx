@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {AlertTriangle, Database, HardDrive, ShieldAlert} from 'lucide-react';
 import {AppShell} from '@/src/components/AppShell';
 import {CurriculumSection} from '@/src/components/CurriculumSection';
+import {WeeklyScheduleSection} from '@/src/components/WeeklyScheduleSection';
 import {
   initializeDatabase,
   readCalendarSettingsFromDatabase,
@@ -14,6 +15,8 @@ import {
   type StoragePersistenceReport,
 } from '@/src/db/storagePersistence';
 import {
+  DEFAULT_TIME_ZONE,
+  DEFAULT_WEEK_START_DAY,
   formatArabicDate,
   formatArabicWeekRange,
   getCairoTodayDateOnly,
@@ -424,6 +427,9 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<Phase1SectionId>('home');
+  const [subjectsSubTab, setSubjectsSubTab] = useState<
+    'curriculum' | 'weeklySchedule'
+  >('curriculum');
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
   const [storedCalendarSettings, setStoredCalendarSettings] =
     useState<StoredCalendarSettingsReadout | null>(null);
@@ -460,8 +466,11 @@ export default function App() {
     void runStartupStorageChecks();
   }, []);
 
-  const todayCairo = getCairoTodayDateOnly();
-  const currentWeek = getWeekRange(todayCairo);
+  const activeTimeZone = storedCalendarSettings?.timeZone ?? DEFAULT_TIME_ZONE;
+  const activeWeekStartDay =
+    storedCalendarSettings?.weekStartDay ?? DEFAULT_WEEK_START_DAY;
+  const todayCairo = getCairoTodayDateOnly(new Date(), activeTimeZone);
+  const currentWeek = getWeekRange(todayCairo, activeWeekStartDay);
   const todayArabic = formatArabicDate(todayCairo);
   const weekRangeLabel = formatArabicWeekRange(
     currentWeek.start,
@@ -566,7 +575,46 @@ export default function App() {
           weekRangeLabel={weekRangeLabel}
         />
       ) : activeSection === 'subjects' ? (
-        <CurriculumSection />
+        <div className="space-y-6">
+          <div
+            role="tablist"
+            aria-label={AR_STRINGS.subjectsTabs.tabListAria}
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border border-slate-800 bg-[#121824]"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subjectsSubTab === 'curriculum'}
+              onClick={() => setSubjectsSubTab('curriculum')}
+              className={`min-h-9 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                subjectsSubTab === 'curriculum'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/60'
+              }`}
+            >
+              {AR_STRINGS.subjectsTabs.curriculumTab}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subjectsSubTab === 'weeklySchedule'}
+              onClick={() => setSubjectsSubTab('weeklySchedule')}
+              className={`min-h-9 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                subjectsSubTab === 'weeklySchedule'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/60'
+              }`}
+            >
+              {AR_STRINGS.subjectsTabs.weeklyScheduleTab}
+            </button>
+          </div>
+
+          {subjectsSubTab === 'curriculum' ? (
+            <CurriculumSection />
+          ) : (
+            <WeeklyScheduleSection />
+          )}
+        </div>
       ) : activeSection === 'settings' ? (
         <SettingsStorageOverview
           dbStatus={dbStatus}
