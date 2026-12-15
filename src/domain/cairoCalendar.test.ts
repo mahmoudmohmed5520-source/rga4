@@ -117,20 +117,76 @@ describe('منطقة القاهرة الزمنية (Africa/Cairo) والتوقي
     expect(getCairoOffsetMinutes(summerInstant)).toBe(180); // UTC+3
   });
 
-  it('يحوّل التوقيت المحلي في القاهرة إلى UTC بدقة في الشتاء والصيف وحول الانتقال الصيفي', () => {
-    const winterUtc = cairoDateTimeToUtcDate('2026-01-15', '14:30');
-    expect(winterUtc.toISOString()).toBe('2026-01-15T12:30:00.000Z');
+  it('يحوّل التوقيت المحلي في القاهرة إلى UTC بدقة في الشتاء والصيف', () => {
+    const winterResult = cairoDateTimeToUtcDate('2026-01-15', '14:30');
+    expect(winterResult.ok).toBe(true);
+    if (winterResult.ok) {
+      expect(winterResult.date.toISOString()).toBe('2026-01-15T12:30:00.000Z');
+      expect(winterResult.isRepeated).toBe(false);
+    }
 
-    const summerUtc = cairoDateTimeToUtcDate('2026-07-15', '14:30');
-    expect(summerUtc.toISOString()).toBe('2026-07-15T11:30:00.000Z');
+    const summerResult = cairoDateTimeToUtcDate('2026-07-15', '14:30');
+    expect(summerResult.ok).toBe(true);
+    if (summerResult.ok) {
+      expect(summerResult.date.toISOString()).toBe('2026-07-15T11:30:00.000Z');
+      expect(summerResult.isRepeated).toBe(false);
+    }
+  });
 
-    // انتقال الصيف في مصر 2026 (آخر جمعة في أبريل: 2026-04-24 يبدأ من 01:00 UTC+3)
-    const postSpringDst = cairoDateTimeToUtcDate(
+  it('يرفض الوقت غير الموجود عند بدء التوقيت الصيفي 2026 ويحول الأوقات العادية قبل وبعد الانتقال بدقة', () => {
+    // التحقق عبر Africa/Cairo في 2026: تقفز الساعة من 2026-04-23 23:59 (UTC+2) إلى 2026-04-24 01:00 (UTC+3)
+    const beforeSpringDst = cairoDateTimeToUtcDate('2026-04-23', '23:59');
+    expect(beforeSpringDst.ok).toBe(true);
+    if (beforeSpringDst.ok) {
+      expect(beforeSpringDst.date.toISOString()).toBe('2026-04-23T21:59:00.000Z');
+      expect(beforeSpringDst.isRepeated).toBe(false);
+    }
+
+    const nonExistentTime = cairoDateTimeToUtcDate(
       formatDateOnly(2026, 4, 24),
-      '01:30',
+      '00:30',
     );
-    const roundTrip = getCairoDateTimeParts(postSpringDst);
-    expect(roundTrip.date).toBe('2026-04-24');
-    expect(roundTrip.time).toBe('01:30');
+    expect(nonExistentTime).toEqual({
+      ok: false,
+      reason: 'non_existent_time',
+    });
+
+    const afterSpringDst = cairoDateTimeToUtcDate(
+      formatDateOnly(2026, 4, 24),
+      '01:00',
+    );
+    expect(afterSpringDst.ok).toBe(true);
+    if (afterSpringDst.ok) {
+      expect(afterSpringDst.date.toISOString()).toBe('2026-04-23T22:00:00.000Z');
+      expect(afterSpringDst.isRepeated).toBe(false);
+      const roundTrip = getCairoDateTimeParts(afterSpringDst.date);
+      expect(roundTrip.date).toBe('2026-04-24');
+      expect(roundTrip.time).toBe('01:00');
+    }
+  });
+
+  it('يختار الظهور الأول للوقت المتكرر عند انتهاء التوقيت الصيفي 2026 ويحول الأوقات العادية قبل وبعد الانتقال بدقة', () => {
+    // التحقق عبر Africa/Cairo في 2026: يوم 2026-10-29 تتكرر الساعة 23:00–23:59 مرتين (UTC+3 ثم UTC+2)
+    const beforeFallBack = cairoDateTimeToUtcDate('2026-10-29', '22:59');
+    expect(beforeFallBack.ok).toBe(true);
+    if (beforeFallBack.ok) {
+      expect(beforeFallBack.date.toISOString()).toBe('2026-10-29T19:59:00.000Z');
+      expect(beforeFallBack.isRepeated).toBe(false);
+    }
+
+    const repeatedFallBack = cairoDateTimeToUtcDate('2026-10-29', '23:30');
+    expect(repeatedFallBack.ok).toBe(true);
+    if (repeatedFallBack.ok) {
+      // الظهور الأول يكون على توقيت الصيف (UTC+3): 20:30 UTC
+      expect(repeatedFallBack.date.toISOString()).toBe('2026-10-29T20:30:00.000Z');
+      expect(repeatedFallBack.isRepeated).toBe(true);
+    }
+
+    const afterFallBack = cairoDateTimeToUtcDate('2026-10-30', '00:00');
+    expect(afterFallBack.ok).toBe(true);
+    if (afterFallBack.ok) {
+      expect(afterFallBack.date.toISOString()).toBe('2026-10-29T22:00:00.000Z');
+      expect(afterFallBack.isRepeated).toBe(false);
+    }
   });
 });

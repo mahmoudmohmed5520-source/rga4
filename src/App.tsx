@@ -1,5 +1,15 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {AlertTriangle, Database, HardDrive, ShieldAlert} from 'lucide-react';
 import {AppShell} from '@/src/components/AppShell';
+import {
+  initializeDatabase,
+  type DatabaseInitResult,
+} from '@/src/db/database';
+import {
+  formatStorageBytes,
+  requestStoragePersistence,
+  type StoragePersistenceReport,
+} from '@/src/db/storagePersistence';
 import {
   formatArabicDate,
   formatArabicWeekRange,
@@ -161,6 +171,151 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
   );
 }
 
+interface SettingsStorageOverviewProps {
+  dbStatus: DatabaseInitResult | null;
+  persistenceReport: StoragePersistenceReport | null;
+  isCheckingStorage: boolean;
+  onRecheckPersistence: () => void;
+  onBackHome: () => void;
+}
+
+function getPersistenceStatusLabel(
+  report: StoragePersistenceReport | null,
+): {label: string; toneClass: string} {
+  if (!report) {
+    return {label: 'جارٍ الفحص...', toneClass: 'text-slate-300'};
+  }
+  switch (report.status) {
+    case 'granted':
+      return {label: 'مُفعّل (محمي)', toneClass: 'text-emerald-300'};
+    case 'denied':
+      return {label: 'غير مُفعّل (مرفوض من المتصفح)', toneClass: 'text-amber-300'};
+    case 'unsupported':
+      return {label: 'غير مدعوم في هذا المتصفح', toneClass: 'text-amber-300'};
+    case 'error':
+      return {label: 'تعذّر التحقق', toneClass: 'text-rose-300'};
+  }
+}
+
+function SettingsStorageOverview({
+  dbStatus,
+  persistenceReport,
+  isCheckingStorage,
+  onRecheckPersistence,
+  onBackHome,
+}: SettingsStorageOverviewProps) {
+  const persistenceMeta = getPersistenceStatusLabel(persistenceReport);
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <section
+        aria-labelledby="storage-status-heading"
+        className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Database className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
+            <h2
+              id="storage-status-heading"
+              className="text-lg font-semibold text-slate-100"
+            >
+              قاعدة البيانات المحلية والتخزين الدائم
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onRecheckPersistence}
+            disabled={isCheckingStorage}
+            className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 disabled:opacity-50 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            {isCheckingStorage ? 'جارٍ الفحص...' : 'إعادة فحص التخزين الدائم'}
+          </button>
+        </div>
+
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">حالة قاعدة IndexedDB (Dexie)</dt>
+            <dd
+              className={`text-sm font-semibold ${
+                dbStatus === null
+                  ? 'text-slate-300'
+                  : dbStatus.ok
+                    ? 'text-emerald-300'
+                    : 'text-rose-300'
+              }`}
+            >
+              {dbStatus === null
+                ? 'جارٍ الفتح...'
+                : dbStatus.ok
+                  ? `متصلة وجاهزة (${dbStatus.databaseName} · الإصدار ${dbStatus.schemaVersion})`
+                  : 'تعذّر فتح قاعدة البيانات'}
+            </dd>
+          </div>
+
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">حالة التخزين الدائم (navigator.storage.persist)</dt>
+            <dd className={`text-sm font-semibold ${persistenceMeta.toneClass}`}>
+              {persistenceMeta.label}
+            </dd>
+          </div>
+
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">المساحة المستخدمة / المتاحة تقريبًا</dt>
+            <dd className="text-sm text-slate-200 tabular-nums">
+              {persistenceReport
+                ? `${formatStorageBytes(persistenceReport.usageBytes)} / ${formatStorageBytes(persistenceReport.quotaBytes)}`
+                : 'جارٍ الحساب...'}
+            </dd>
+          </div>
+
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">الجداول المسجلة في db.tables</dt>
+            <dd className="text-xs sm:text-sm text-slate-300 font-mono leading-relaxed" dir="ltr">
+              {dbStatus?.tableNames.length
+                ? dbStatus.tableNames.join(', ')
+                : '—'}
+            </dd>
+          </div>
+        </dl>
+
+        {persistenceReport && (
+          <p className="text-sm text-slate-300 leading-relaxed pt-2 border-t border-slate-800/70">
+            {persistenceReport.message}
+          </p>
+        )}
+
+        {dbStatus && !dbStatus.ok && dbStatus.errorMessage && (
+          <p className="text-sm text-rose-300 leading-relaxed">
+            {dbStatus.errorMessage}
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <HardDrive className="w-5 h-5 text-slate-400 shrink-0" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-slate-100">
+            النسخ الاحتياطي والاستيراد (JSON)
+          </h3>
+        </div>
+        <p className="text-sm text-slate-400 leading-relaxed">
+          تم بناء دالة التصدير التلقائي الشاملة عبر <code className="font-mono text-slate-300" dir="ltr">db.tables</code> في طبقة قاعدة البيانات بحيث تشمل أي جداول مستقبلية تلقائيًا دون تعديل. ستُضاف واجهة تنزيل الملف والاستيراد الآمن مع التحقق وحذف البيانات في المهمة 10.
+        </p>
+      </section>
+
+      <div>
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        >
+          العودة إلى الرئيسية
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface SectionPlaceholderProps {
   sectionId: Phase1SectionId;
   onBackHome: () => void;
@@ -195,6 +350,28 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<Phase1SectionId>('home');
+  const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
+  const [persistenceReport, setPersistenceReport] =
+    useState<StoragePersistenceReport | null>(null);
+  const [isCheckingStorage, setIsCheckingStorage] = useState(false);
+  const [dismissedPersistenceAlert, setDismissedPersistenceAlert] =
+    useState(false);
+
+  const runStartupStorageChecks = async () => {
+    setIsCheckingStorage(true);
+    const [dbInit, persistReport] = await Promise.all([
+      initializeDatabase(),
+      requestStoragePersistence(),
+    ]);
+    setDbStatus(dbInit);
+    setPersistenceReport(persistReport);
+    setIsCheckingStorage(false);
+  };
+
+  useEffect(() => {
+    void runStartupStorageChecks();
+  }, []);
+
   const todayCairo = getCairoTodayDateOnly();
   const currentWeek = getWeekRange(todayCairo);
   const todayArabic = formatArabicDate(todayCairo);
@@ -202,6 +379,11 @@ export default function App() {
     currentWeek.start,
     currentWeek.end,
   );
+
+  const shouldShowPersistenceWarning =
+    !dismissedPersistenceAlert &&
+    persistenceReport !== null &&
+    !persistenceReport.persisted;
 
   return (
     <AppShell
@@ -225,10 +407,86 @@ export default function App() {
         </div>
       </div>
 
+      {dbStatus && !dbStatus.ok && dbStatus.errorMessage && (
+        <div
+          role="alert"
+          className="mb-5 rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-rose-200">
+                تنبيه قاعدة البيانات المحلية
+              </p>
+              <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed">
+                {dbStatus.errorMessage}
+              </p>
+            </div>
+          </div>
+          {activeSection !== 'settings' && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('settings')}
+              className="self-start sm:self-center min-h-9 px-3.5 py-1.5 rounded-lg border border-rose-400/40 text-rose-200 hover:bg-rose-500/15 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+            >
+              عرض التفاصيل في الإعدادات
+            </button>
+          )}
+        </div>
+      )}
+
+      {shouldShowPersistenceWarning && persistenceReport && (
+        <div
+          role="status"
+          className="mb-5 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-amber-200">
+                التخزين الدائم غير مُفعّل في المتصفح
+              </p>
+              <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                {persistenceReport.message}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+            {activeSection !== 'settings' && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('settings')}
+                className="min-h-9 px-3.5 py-1.5 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/15 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                تفاصيل التخزين
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDismissedPersistenceAlert(true)}
+              className="min-h-9 px-3 py-1.5 rounded-lg text-amber-200/80 hover:text-amber-100 hover:bg-amber-500/10 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              إخفاء التنبيه
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeSection === 'home' ? (
         <HomeOverview
           onNavigate={setActiveSection}
           weekRangeLabel={weekRangeLabel}
+        />
+      ) : activeSection === 'settings' ? (
+        <SettingsStorageOverview
+          dbStatus={dbStatus}
+          persistenceReport={persistenceReport}
+          isCheckingStorage={isCheckingStorage}
+          onRecheckPersistence={() => {
+            setDismissedPersistenceAlert(false);
+            void runStartupStorageChecks();
+          }}
+          onBackHome={() => setActiveSection('home')}
         />
       ) : (
         <SectionPlaceholder

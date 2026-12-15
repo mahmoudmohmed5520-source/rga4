@@ -178,26 +178,76 @@ export function getCairoOffsetMinutes(date: Date): number {
   return Math.round((cairoAsUtcMs - utcMinuteAlignedMs) / 60_000);
 }
 
+export type CairoDateTimeConversionInvalidReason =
+  | 'invalid_date_format'
+  | 'invalid_time_format'
+  | 'non_existent_time';
+
+export type CairoDateTimeConversionResult =
+  | {
+      ok: true;
+      date: Date;
+      isRepeated: boolean;
+    }
+  | {
+      ok: false;
+      reason: CairoDateTimeConversionInvalidReason;
+    };
+
 /**
- * يحوّل تاريخًا ووقتًا محليًا بتوقيت القاهرة إلى كائن Date (UTC instant).
+ * يحوّل تاريخًا ووقتًا محليًا بتوقيت القاهرة إلى كائن Date (UTC instant) وفق السياسة المعتمدة:
+ * - الوقت غير الموجود (فجوة بدء التوقيت الصيفي): يُرفض صراحةً دون إزاحة صامتة.
+ * - الوقت المتكرر (انتهاء التوقيت الصيفي): يُختار الظهور الأول (الأسبق زمنيًا) مع isRepeated: true.
  */
 export function cairoDateTimeToUtcDate(
   dateStr: DateOnlyString,
   timeStr: TimeOnlyString = '00:00',
-): Date {
-  const {year, month, day} = parseDateOnly(dateStr);
-  if (!isValidTimeOnly(timeStr)) {
-    throw new Error(`وقت غير صالح (المتوقع HH:mm): ${timeStr}`);
+): CairoDateTimeConversionResult {
+  if (!isValidDateOnly(dateStr)) {
+    return {ok: false, reason: 'invalid_date_format'};
   }
+  if (!isValidTimeOnly(timeStr)) {
+    return {ok: false, reason: 'invalid_time_format'};
+  }
+
+  const {year, month, day} = parseDateOnly(dateStr);
   const [hourStr, minuteStr] = timeStr.split(':');
   const hour = Number(hourStr);
   const minute = Number(minuteStr);
 
-  const guessUtcMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
-  const offset1 = getCairoOffsetMinutes(new Date(guessUtcMs));
-  const candidate1Ms = guessUtcMs - offset1 * 60_000;
-  const offset2 = getCairoOffsetMinutes(new Date(candidate1Ms));
-  return new Date(guessUtcMs - offset2 * 60_000);
+  const wallUtcMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const sampleInstantsMs = [
+    wallUtcMs - 14 * 3_600_000,
+    wallUtcMs,
+    wallUtcMs + 14 * 3_600_000,
+  ];
+
+  const candidateMsSet = new Set<number>();
+  for (const sampleMs of sampleInstantsMs) {
+    const offsetMinutes = getCairoOffsetMinutes(new Date(sampleMs));
+    candidateMsSet.add(wallUtcMs - offsetMinutes * 60_000);
+  }
+
+  const sortedCandidates = Array.from(candidateMsSet).sort((a, b) => a - b);
+  const matchingDates: Date[] = [];
+
+  for (const candidateMs of sortedCandidates) {
+    const candidateDate = new Date(candidateMs);
+    const roundTrip = getCairoDateTimeParts(candidateDate);
+    if (roundTrip.date === dateStr && roundTrip.time === timeStr) {
+      matchingDates.push(candidateDate);
+    }
+  }
+
+  if (matchingDates.length === 0) {
+    return {ok: false, reason: 'non_existent_time'};
+  }
+
+  return {
+    ok: true,
+    date: matchingDates[0],
+    isRepeated: matchingDates.length > 1,
+  };
 }
 
 function dateOnlyToUtcMs(dateStr: DateOnlyString): number {
