@@ -1,9 +1,12 @@
 import {useEffect, useState} from 'react';
 import {AlertTriangle, Database, HardDrive, ShieldAlert} from 'lucide-react';
 import {AppShell} from '@/src/components/AppShell';
+import {CurriculumSection} from '@/src/components/CurriculumSection';
 import {
   initializeDatabase,
+  readCalendarSettingsFromDatabase,
   type DatabaseInitResult,
+  type StoredCalendarSettingsReadout,
 } from '@/src/db/database';
 import {
   formatStorageBytes,
@@ -15,6 +18,7 @@ import {
   formatArabicWeekRange,
   getCairoTodayDateOnly,
   getWeekRange,
+  STANDARD_WEEK_DAYS,
 } from '@/src/domain/cairoCalendar';
 import {getSectionMeta, type Phase1SectionId} from '@/src/domain/navigation';
 import {AR_STRINGS} from '@/src/i18n/ar';
@@ -178,6 +182,7 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
 
 interface SettingsStorageOverviewProps {
   dbStatus: DatabaseInitResult | null;
+  storedCalendarSettings: StoredCalendarSettingsReadout | null;
   persistenceReport: StoragePersistenceReport | null;
   isCheckingStorage: boolean;
   onRecheckPersistence: () => void;
@@ -219,12 +224,22 @@ function getPersistenceStatusLabel(
 
 function SettingsStorageOverview({
   dbStatus,
+  storedCalendarSettings,
   persistenceReport,
   isCheckingStorage,
   onRecheckPersistence,
   onBackHome,
 }: SettingsStorageOverviewProps) {
   const persistenceMeta = getPersistenceStatusLabel(persistenceReport);
+  const storedWeekStartLabel =
+    storedCalendarSettings === null
+      ? AR_STRINGS.settings.settingLoading
+      : storedCalendarSettings.weekStartDay === null
+        ? AR_STRINGS.settings.settingNotFound
+        : AR_STRINGS.settings.weekStartDayFormatted(
+            STANDARD_WEEK_DAYS[storedCalendarSettings.weekStartDay].name,
+            storedCalendarSettings.weekStartDay,
+          );
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -309,6 +324,28 @@ function SettingsStorageOverview({
                 : '—'}
             </dd>
           </div>
+
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.savedTimeZoneLabel}
+            </dt>
+            <dd
+              className="text-sm text-slate-200 font-mono"
+              dir={storedCalendarSettings?.timeZone ? 'ltr' : undefined}
+            >
+              {storedCalendarSettings === null
+                ? AR_STRINGS.settings.settingLoading
+                : storedCalendarSettings.timeZone ??
+                  AR_STRINGS.settings.settingNotFound}
+            </dd>
+          </div>
+
+          <div className="space-y-1">
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.savedWeekStartLabel}
+            </dt>
+            <dd className="text-sm text-slate-200">{storedWeekStartLabel}</dd>
+          </div>
         </dl>
 
         {persistenceReport && (
@@ -388,6 +425,8 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
 export default function App() {
   const [activeSection, setActiveSection] = useState<Phase1SectionId>('home');
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
+  const [storedCalendarSettings, setStoredCalendarSettings] =
+    useState<StoredCalendarSettingsReadout | null>(null);
   const [persistenceReport, setPersistenceReport] =
     useState<StoragePersistenceReport | null>(null);
   const [isCheckingStorage, setIsCheckingStorage] = useState(false);
@@ -402,6 +441,18 @@ export default function App() {
     ]);
     setDbStatus(dbInit);
     setPersistenceReport(persistReport);
+
+    if (dbInit.ok) {
+      try {
+        const readout = await readCalendarSettingsFromDatabase();
+        setStoredCalendarSettings(readout);
+      } catch {
+        setStoredCalendarSettings({timeZone: null, weekStartDay: null});
+      }
+    } else {
+      setStoredCalendarSettings({timeZone: null, weekStartDay: null});
+    }
+
     setIsCheckingStorage(false);
   };
 
@@ -514,9 +565,12 @@ export default function App() {
           onNavigate={setActiveSection}
           weekRangeLabel={weekRangeLabel}
         />
+      ) : activeSection === 'subjects' ? (
+        <CurriculumSection />
       ) : activeSection === 'settings' ? (
         <SettingsStorageOverview
           dbStatus={dbStatus}
+          storedCalendarSettings={storedCalendarSettings}
           persistenceReport={persistenceReport}
           isCheckingStorage={isCheckingStorage}
           onRecheckPersistence={() => {

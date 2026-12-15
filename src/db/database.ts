@@ -8,7 +8,24 @@ import {
   type StandardWeekdayIndex,
   type TimeOnlyString,
 } from '@/src/domain/cairoCalendar';
+import {
+  LESSON_STATUSES,
+  type LessonRecord,
+  type LessonStatus,
+  type StudentProfileRecord,
+  type SubjectRecord,
+  type UnitRecord,
+} from '@/src/domain/curriculum';
 import {AR_STRINGS} from '@/src/i18n/ar';
+
+export {
+  LESSON_STATUSES,
+  type LessonRecord,
+  type LessonStatus,
+  type StudentProfileRecord,
+  type SubjectRecord,
+  type UnitRecord,
+};
 
 export const APP_OFFICIAL_NAME = AR_STRINGS.app.name;
 export const DATABASE_NAME = 'rga3_database';
@@ -30,60 +47,6 @@ export const DEFAULT_APP_SETTINGS: DefaultCalendarSettings = {
 };
 
 const EXCLUDED_EXPORT_SETTING_KEYS = new Set(['geminiApiKey']);
-
-export const LESSON_STATUSES = [
-  'لم يبدأ',
-  'قيد الدراسة',
-  'تمت مشاهدة المحاضرة',
-  'تمت المذاكرة والفهم',
-  'تم حل التدريبات',
-  'يحتاج إلى مراجعة',
-  'مكتمل ومتقن',
-] as const;
-
-export type LessonStatus = (typeof LESSON_STATUSES)[number];
-
-export interface StudentProfileRecord {
-  id: 'default';
-  stage: string;
-  grade: string;
-  educationSystem: string;
-  dailyTargetMinutes: number;
-  weeklyGoalHours: number;
-  updatedAt: string;
-}
-
-export interface SubjectRecord {
-  id: string;
-  name: string;
-  difficulty?: 'easy' | 'medium' | 'hard';
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface UnitRecord {
-  id: string;
-  subjectId: string;
-  title: string;
-  order: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface LessonRecord {
-  id: string;
-  subjectId: string;
-  unitId?: string;
-  title: string;
-  status: LessonStatus;
-  targetDate?: DateOnlyString;
-  targetTime?: TimeOnlyString;
-  estimatedMinutes?: number;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface RecurringClassRecord {
   id: string;
@@ -252,6 +215,41 @@ export async function ensureDefaultAppSettings(
   );
 }
 
+export interface StoredCalendarSettingsReadout {
+  timeZone: string | null;
+  weekStartDay: StandardWeekdayIndex | null;
+}
+
+/**
+ * يقرأ قيمتي المنطقة الزمنية وبداية الأسبوع المحفوظتين فعليًا في جدول appSettings
+ * دون الرجوع للثوابت الافتراضية عند غيابهما.
+ */
+export async function readCalendarSettingsFromDatabase(
+  database: Rga3Database = db,
+): Promise<StoredCalendarSettingsReadout> {
+  await database.open();
+  const [timeZoneRecord, weekStartRecord] = await Promise.all([
+    database.appSettings.get(APP_SETTING_KEYS.timeZone),
+    database.appSettings.get(APP_SETTING_KEYS.weekStartDay),
+  ]);
+
+  const timeZone =
+    timeZoneRecord && typeof timeZoneRecord.value === 'string'
+      ? timeZoneRecord.value
+      : null;
+
+  const weekStartValue = weekStartRecord?.value;
+  const weekStartDay =
+    typeof weekStartValue === 'number' &&
+    Number.isInteger(weekStartValue) &&
+    weekStartValue >= 0 &&
+    weekStartValue <= 6
+      ? (weekStartValue as StandardWeekdayIndex)
+      : null;
+
+  return {timeZone, weekStartDay};
+}
+
 export async function initializeDatabase(
   database: Rga3Database = db,
 ): Promise<DatabaseInitResult> {
@@ -338,7 +336,8 @@ export async function collectDatabaseSnapshot(
 
 export async function exportDatabaseSnapshot(
   now: Date = new Date(),
+  database: Rga3Database = db,
 ): Promise<DatabaseBackupSnapshot> {
-  await db.open();
-  return collectDatabaseSnapshot(db, now);
+  await database.open();
+  return collectDatabaseSnapshot(database, now);
 }

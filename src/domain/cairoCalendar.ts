@@ -1,3 +1,5 @@
+import {AR_STRINGS} from '@/src/i18n/ar';
+
 export const DEFAULT_TIME_ZONE = 'Africa/Cairo';
 export const CAIRO_TIME_ZONE = DEFAULT_TIME_ZONE;
 
@@ -33,23 +35,86 @@ export const STANDARD_WEEK_DAYS: readonly {
   name: string;
   shortName: string;
 }[] = [
-  {standardDay: 0, name: 'الأحد', shortName: 'أحد'},
-  {standardDay: 1, name: 'الاثنين', shortName: 'اثنين'},
-  {standardDay: 2, name: 'الثلاثاء', shortName: 'ثلاثاء'},
-  {standardDay: 3, name: 'الأربعاء', shortName: 'أربعاء'},
-  {standardDay: 4, name: 'الخميس', shortName: 'خميس'},
-  {standardDay: 5, name: 'الجمعة', shortName: 'جمعة'},
-  {standardDay: 6, name: 'السبت', shortName: 'سبت'},
+  {
+    standardDay: 0,
+    name: AR_STRINGS.weekdays.full.sunday,
+    shortName: AR_STRINGS.weekdays.short.sunday,
+  },
+  {
+    standardDay: 1,
+    name: AR_STRINGS.weekdays.full.monday,
+    shortName: AR_STRINGS.weekdays.short.monday,
+  },
+  {
+    standardDay: 2,
+    name: AR_STRINGS.weekdays.full.tuesday,
+    shortName: AR_STRINGS.weekdays.short.tuesday,
+  },
+  {
+    standardDay: 3,
+    name: AR_STRINGS.weekdays.full.wednesday,
+    shortName: AR_STRINGS.weekdays.short.wednesday,
+  },
+  {
+    standardDay: 4,
+    name: AR_STRINGS.weekdays.full.thursday,
+    shortName: AR_STRINGS.weekdays.short.thursday,
+  },
+  {
+    standardDay: 5,
+    name: AR_STRINGS.weekdays.full.friday,
+    shortName: AR_STRINGS.weekdays.short.friday,
+  },
+  {
+    standardDay: 6,
+    name: AR_STRINGS.weekdays.full.saturday,
+    shortName: AR_STRINGS.weekdays.short.saturday,
+  },
 ] as const;
 
 export const EGYPTIAN_WEEK_DAYS: readonly EgyptianWeekdayMeta[] = [
-  {index: 0, standardDay: 6, name: 'السبت', shortName: 'سبت'},
-  {index: 1, standardDay: 0, name: 'الأحد', shortName: 'أحد'},
-  {index: 2, standardDay: 1, name: 'الاثنين', shortName: 'اثنين'},
-  {index: 3, standardDay: 2, name: 'الثلاثاء', shortName: 'ثلاثاء'},
-  {index: 4, standardDay: 3, name: 'الأربعاء', shortName: 'أربعاء'},
-  {index: 5, standardDay: 4, name: 'الخميس', shortName: 'خميس'},
-  {index: 6, standardDay: 5, name: 'الجمعة', shortName: 'جمعة'},
+  {
+    index: 0,
+    standardDay: 6,
+    name: AR_STRINGS.weekdays.full.saturday,
+    shortName: AR_STRINGS.weekdays.short.saturday,
+  },
+  {
+    index: 1,
+    standardDay: 0,
+    name: AR_STRINGS.weekdays.full.sunday,
+    shortName: AR_STRINGS.weekdays.short.sunday,
+  },
+  {
+    index: 2,
+    standardDay: 1,
+    name: AR_STRINGS.weekdays.full.monday,
+    shortName: AR_STRINGS.weekdays.short.monday,
+  },
+  {
+    index: 3,
+    standardDay: 2,
+    name: AR_STRINGS.weekdays.full.tuesday,
+    shortName: AR_STRINGS.weekdays.short.tuesday,
+  },
+  {
+    index: 4,
+    standardDay: 3,
+    name: AR_STRINGS.weekdays.full.wednesday,
+    shortName: AR_STRINGS.weekdays.short.wednesday,
+  },
+  {
+    index: 5,
+    standardDay: 4,
+    name: AR_STRINGS.weekdays.full.thursday,
+    shortName: AR_STRINGS.weekdays.short.thursday,
+  },
+  {
+    index: 6,
+    standardDay: 5,
+    name: AR_STRINGS.weekdays.full.friday,
+    shortName: AR_STRINGS.weekdays.short.friday,
+  },
 ] as const;
 
 export function getOrderedWeekDays(
