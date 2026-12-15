@@ -1,12 +1,19 @@
 import {useState} from 'react';
 import {AppShell} from '@/src/components/AppShell';
+import {
+  formatArabicDate,
+  formatArabicWeekRange,
+  getCairoTodayDateOnly,
+  getWeekRange,
+} from '@/src/domain/cairoCalendar';
 import {getSectionMeta, type Phase1SectionId} from '@/src/domain/navigation';
 
 interface HomeOverviewProps {
   onNavigate: (section: Phase1SectionId) => void;
+  weekRangeLabel: string;
 }
 
-function HomeOverview({onNavigate}: HomeOverviewProps) {
+function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
   return (
     <div className="space-y-6">
       {/* 1. رسالة المساعد اليومية */}
@@ -137,7 +144,8 @@ function HomeOverview({onNavigate}: HomeOverviewProps) {
           >
             ملخص الخطة الأسبوعية
           </h2>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-300 tabular-nums">{weekRangeLabel}</p>
+          <p className="text-xs text-slate-400">
             الأسبوع الدراسي يبدأ يوم السبت وينتهي يوم الجمعة بتوقيت القاهرة.
           </p>
         </div>
@@ -187,14 +195,41 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<Phase1SectionId>('home');
+  const todayCairo = getCairoTodayDateOnly();
+  const currentWeek = getWeekRange(todayCairo);
+  const todayArabic = formatArabicDate(todayCairo);
+  const weekRangeLabel = formatArabicWeekRange(
+    currentWeek.start,
+    currentWeek.end,
+  );
 
   return (
     <AppShell
       activeSection={activeSection}
       onSelectSection={setActiveSection}
     >
+      <div className="mb-6 pb-4 border-b border-slate-800/70 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>اليوم (القاهرة):</span>
+          <span className="text-slate-200 font-medium">{todayArabic}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums text-slate-400" dir="ltr">
+            {todayCairo}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span>الأسبوع الحالي:</span>
+          <span className="text-slate-200 font-medium tabular-nums">
+            {weekRangeLabel}
+          </span>
+        </div>
+      </div>
+
       {activeSection === 'home' ? (
-        <HomeOverview onNavigate={setActiveSection} />
+        <HomeOverview
+          onNavigate={setActiveSection}
+          weekRangeLabel={weekRangeLabel}
+        />
       ) : (
         <SectionPlaceholder
           sectionId={activeSection}
