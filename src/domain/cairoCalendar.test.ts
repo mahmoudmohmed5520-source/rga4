@@ -2,6 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {
   addDays,
   cairoDateTimeToUtcDate,
+  DEFAULT_TIME_ZONE,
+  DEFAULT_WEEK_START_DAY,
   diffDays,
   EGYPTIAN_WEEK_DAYS,
   formatArabicWeekRange,
@@ -12,9 +14,11 @@ import {
   getEgyptianDayName,
   getEgyptianDayOfWeek,
   getMonthInfo,
+  getOrderedWeekDays,
   getWeekRange,
   isValidDateOnly,
   isValidTimeOnly,
+  isValidTimeZone,
   shiftMonth,
   shiftWeek,
 } from './cairoCalendar';
@@ -188,5 +192,80 @@ describe('منطقة القاهرة الزمنية (Africa/Cairo) والتوقي
       expect(afterFallBack.date.toISOString()).toBe('2026-10-29T22:00:00.000Z');
       expect(afterFallBack.isRepeated).toBe(false);
     }
+  });
+});
+
+describe('قابلية التعميم للمنطقة الزمنية وبداية الأسبوع (المهمة 4.5)', () => {
+  it('يحتفظ بالقيم الافتراضية Africa/Cairo والسبت (6)', () => {
+    expect(DEFAULT_TIME_ZONE).toBe('Africa/Cairo');
+    expect(DEFAULT_WEEK_START_DAY).toBe(6);
+    expect(isValidTimeZone('Africa/Cairo')).toBe(true);
+    expect(isValidTimeZone('Invalid/Timezone_Name')).toBe(false);
+  });
+
+  it('يدعم تمرير منطقة زمنية مخصصة ويرفض المنطقة غير الصالحة', () => {
+    // 2026-12-15 21:30Z توافق 2026-12-16 00:30 في الرياض (UTC+3)، بينما في القاهرة لا تزال 2026-12-15 23:30 (UTC+2)
+    const instant = new Date('2026-12-15T21:30:00.000Z');
+    expect(getCairoTodayDateOnly(instant)).toBe('2026-12-15');
+    expect(getCairoTodayDateOnly(instant, 'Asia/Riyadh')).toBe('2026-12-16');
+    expect(getCairoOffsetMinutes(instant, 'Asia/Riyadh')).toBe(180);
+    expect(getCairoOffsetMinutes(instant, 'UTC')).toBe(0);
+
+    expect(
+      getCairoOffsetMinutes(new Date('2026-01-15T12:00:00Z'), 'Europe/London'),
+    ).toBe(0);
+    expect(
+      getCairoOffsetMinutes(new Date('2026-07-15T12:00:00Z'), 'Europe/London'),
+    ).toBe(60);
+
+    const riyadhResult = cairoDateTimeToUtcDate(
+      '2026-12-16',
+      '00:30',
+      'Asia/Riyadh',
+    );
+    expect(riyadhResult.ok).toBe(true);
+    if (riyadhResult.ok) {
+      expect(riyadhResult.date.toISOString()).toBe('2026-12-15T21:30:00.000Z');
+    }
+
+    const invalidTzResult = cairoDateTimeToUtcDate(
+      '2026-12-16',
+      '00:30',
+      'Mars/Olympus',
+    );
+    expect(invalidTzResult).toEqual({
+      ok: false,
+      reason: 'invalid_time_zone',
+    });
+  });
+
+  it('يدعم تغيير بداية الأسبوع (مثل الأحد أو الاثنين) دون التأثير على أسماء الأيام الحقيقية', () => {
+    // الثلاثاء 2026-12-15
+    expect(getEgyptianDayName('2026-12-15')).toBe('الثلاثاء');
+
+    // أسبوع يبدأ الأحد (0): الأحد 2026-12-13 إلى السبت 2026-12-19
+    const sundayWeek = getWeekRange('2026-12-15', 0);
+    expect(sundayWeek.start).toBe('2026-12-13');
+    expect(sundayWeek.end).toBe('2026-12-19');
+    expect(getEgyptianDayOfWeek('2026-12-13', 0)).toBe(0);
+    expect(getEgyptianDayOfWeek('2026-12-15', 0)).toBe(2);
+
+    // أسبوع يبدأ الاثنين (1): الاثنين 2026-12-14 إلى الأحد 2026-12-20
+    const mondayWeek = shiftWeek('2026-12-15', 1, 1);
+    expect(mondayWeek.start).toBe('2026-12-21');
+    expect(mondayWeek.end).toBe('2026-12-27');
+
+    // شبكة الشهر تبدأ بيوم بداية الأسبوع المختار (الأحد = 0)
+    const decSundayStart = getMonthInfo(2026, 12, 0);
+    expect(getEgyptianDayName(decSundayStart.gridDays[0])).toBe('الأحد');
+    expect(
+      getEgyptianDayName(
+        decSundayStart.gridDays[decSundayStart.gridDays.length - 1],
+      ),
+    ).toBe('السبت');
+
+    const orderedMonday = getOrderedWeekDays(1);
+    expect(orderedMonday[0].name).toBe('الاثنين');
+    expect(orderedMonday[6].name).toBe('الأحد');
   });
 });

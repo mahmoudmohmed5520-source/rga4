@@ -14,6 +14,7 @@ import {
   PHASE1_SECTIONS,
   type Phase1SectionId,
 } from '@/src/domain/navigation';
+import {AR_STRINGS} from '@/src/i18n/ar';
 
 interface AppShellProps {
   activeSection: Phase1SectionId;
@@ -63,13 +64,15 @@ export function AppShell({
   const primaryActionTarget: Phase1SectionId =
     activeSection === 'subjects' ? 'tasks' : 'subjects';
   const primaryActionLabel =
-    activeSection === 'subjects' ? 'إدارة المهام' : 'المواد والدروس';
+    activeSection === 'subjects'
+      ? AR_STRINGS.nav.quickActionManageTasks
+      : AR_STRINGS.nav.quickActionSubjects;
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col lg:flex-row">
       {/* القائمة الجانبية لسطح المكتب (RTL: على اليمين) */}
       <aside
-        aria-label="التنقل الرئيسي"
+        aria-label={AR_STRINGS.nav.mainNavAria}
         className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-800/80 bg-[#0E131D]"
       >
         <div className="h-16 px-6 flex items-center border-b border-slate-800/80">
@@ -78,7 +81,7 @@ export function AppShell({
             onClick={() => handleNavigate('home')}
             className="text-lg font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-md"
           >
-            RGA3 — راجع
+            {AR_STRINGS.app.name}
           </button>
         </div>
 
@@ -115,7 +118,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="فتح قائمة التنقل"
+              aria-label={AR_STRINGS.nav.openMenuAria}
               aria-expanded={mobileMenuOpen}
               className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-lg border border-slate-800 text-slate-200 hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
             >
@@ -123,7 +126,7 @@ export function AppShell({
             </button>
 
             <h1 className="text-base sm:text-lg font-semibold text-slate-50 truncate">
-              <span className="lg:hidden">RGA3 — راجع · </span>
+              <span className="lg:hidden">{AR_STRINGS.app.name} · </span>
               {currentMeta.label}
             </h1>
           </div>
@@ -148,17 +151,17 @@ export function AppShell({
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="قائمة التنقل"
+              aria-label={AR_STRINGS.nav.mobileMenuAria}
               className="relative z-10 w-72 max-w-[85vw] h-full bg-[#0E131D] border-l border-slate-800 flex flex-col"
             >
               <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800">
                 <span className="text-base font-bold text-slate-50 whitespace-nowrap">
-                  RGA3 — راجع
+                  {AR_STRINGS.app.name}
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  aria-label="إغلاق قائمة التنقل"
+                  aria-label={AR_STRINGS.nav.closeMenuAria}
                   className="w-11 h-11 inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />

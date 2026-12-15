@@ -1,3 +1,5 @@
+import {AR_STRINGS} from '@/src/i18n/ar';
+
 export type Phase1SectionId =
   | 'home'
   | 'plan'
@@ -16,39 +18,27 @@ export interface SectionDefinition {
 export const PHASE1_SECTIONS: readonly SectionDefinition[] = [
   {
     id: 'home',
-    label: 'الرئيسية',
-    description: 'ملخص اليوم، المهمة الحالية، المهام الأساسية المتبقية، تقدم اليوم، الخطة الأسبوعية، والتراكمات.',
-    plannedTaskLabel: 'المهمة 9أ',
+    ...AR_STRINGS.sections.home,
   },
   {
     id: 'plan',
-    label: 'الخطة الدراسية',
-    description: 'الخطة الأسبوعية المرنة (من السبت إلى الجمعة) واقتراحات إعادة الجدولة.',
-    plannedTaskLabel: 'المهمة 9ج',
+    ...AR_STRINGS.sections.plan,
   },
   {
     id: 'subjects',
-    label: 'المواد والدروس',
-    description: 'إدارة المواد الدراسية والفصول والوحدات والدروس وجدول الحصص الأسبوعي المتكرر.',
-    plannedTaskLabel: 'المهمتان 5 و6',
+    ...AR_STRINGS.sections.subjects,
   },
   {
     id: 'tasks',
-    label: 'المهام',
-    description: 'المهام والواجبات والامتحانات ومتابعة الإنجاز والفهم وفق حالات الدرس السبع.',
-    plannedTaskLabel: 'المهمة 7',
+    ...AR_STRINGS.sections.tasks,
   },
   {
     id: 'calendar',
-    label: 'التقويم',
-    description: 'عرض أسبوعي وشهري للدروس المتكررة والاستثناءات والمهام بتوقيت القاهرة.',
-    plannedTaskLabel: 'المهمة 9ج',
+    ...AR_STRINGS.sections.calendar,
   },
   {
     id: 'settings',
-    label: 'الإعدادات',
-    description: 'الملف الدراسي، حالة التخزين المحلي الدائم، والنسخ الاحتياطي JSON.',
-    plannedTaskLabel: 'المهمتان 4 و10',
+    ...AR_STRINGS.sections.settings,
   },
 ] as const;
 

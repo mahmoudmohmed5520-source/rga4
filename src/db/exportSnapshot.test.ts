@@ -1,9 +1,14 @@
 import {describe, expect, it} from 'vitest';
 import {
   APP_OFFICIAL_NAME,
+  APP_SETTING_KEYS,
   collectDatabaseSnapshot,
   db,
+  DEFAULT_APP_SETTINGS,
+  ensureDefaultAppSettingsInStore,
   SCHEMA_VERSION,
+  type AppSettingRecord,
+  type AppSettingsStoreLike,
   type ExportableDatabaseLike,
 } from './database';
 
@@ -102,5 +107,51 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
     expect(snapshot.tables.appSettings).toEqual([
       {key: 'theme', value: 'dark', updatedAt: '2026-12-15T00:00:00Z'},
     ]);
+  });
+
+  it('يُهيئ حقلي timeZone وweekStartDay في appSettings بالقيم الافتراضية دون الكتابة فوق قيم المستخدم', async () => {
+    const memoryMap = new Map<string, AppSettingRecord>();
+    const store: AppSettingsStoreLike = {
+      get: async (key) => memoryMap.get(key),
+      put: async (item) => {
+        memoryMap.set(item.key, item);
+        return item.key;
+      },
+    };
+
+    const firstRun = await ensureDefaultAppSettingsInStore(
+      store,
+      new Date('2026-12-15T10:00:00.000Z'),
+    );
+    expect(firstRun.addedKeys).toEqual([
+      APP_SETTING_KEYS.timeZone,
+      APP_SETTING_KEYS.weekStartDay,
+    ]);
+    expect(memoryMap.get(APP_SETTING_KEYS.timeZone)?.value).toBe(
+      DEFAULT_APP_SETTINGS.timeZone,
+    );
+    expect(memoryMap.get(APP_SETTING_KEYS.weekStartDay)?.value).toBe(
+      DEFAULT_APP_SETTINGS.weekStartDay,
+    );
+
+    // محاكاة تغيير المستخدم للإعدادين لاحقًا ثم إعادة التشغيل
+    await store.put({
+      key: APP_SETTING_KEYS.timeZone,
+      value: 'Asia/Riyadh',
+      updatedAt: '2026-12-15T11:00:00.000Z',
+    });
+    await store.put({
+      key: APP_SETTING_KEYS.weekStartDay,
+      value: 0,
+      updatedAt: '2026-12-15T11:00:00.000Z',
+    });
+
+    const secondRun = await ensureDefaultAppSettingsInStore(
+      store,
+      new Date('2026-12-15T12:00:00.000Z'),
+    );
+    expect(secondRun.addedKeys).toEqual([]);
+    expect(memoryMap.get(APP_SETTING_KEYS.timeZone)?.value).toBe('Asia/Riyadh');
+    expect(memoryMap.get(APP_SETTING_KEYS.weekStartDay)?.value).toBe(0);
   });
 });

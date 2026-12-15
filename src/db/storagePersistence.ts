@@ -1,3 +1,5 @@
+import {AR_STRINGS} from '@/src/i18n/ar';
+
 export type StoragePersistenceStatus =
   | 'granted'
   | 'denied'
@@ -17,8 +19,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
     return {
       status: 'unsupported',
       persisted: false,
-      message:
-        'المتصفح الحالي لا يدعم واجهة التخزين الدائم (Storage API). يُنصح بأخذ نسخة احتياطية JSON بانتظام.',
+      message: AR_STRINGS.storage.unsupportedBrowser,
       usageBytes: null,
       quotaBytes: null,
     };
@@ -27,13 +28,19 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
   let usageBytes: number | null = null;
   let quotaBytes: number | null = null;
 
+  // فصل تقدير المساحة في كتلة مستقلة حتى لا يمنع فشله طلب التخزين الدائم
   try {
     if (typeof navigator.storage.estimate === 'function') {
       const estimate = await navigator.storage.estimate();
       usageBytes = typeof estimate.usage === 'number' ? estimate.usage : null;
       quotaBytes = typeof estimate.quota === 'number' ? estimate.quota : null;
     }
+  } catch {
+    usageBytes = null;
+    quotaBytes = null;
+  }
 
+  try {
     let alreadyPersisted = false;
     if (typeof navigator.storage.persisted === 'function') {
       alreadyPersisted = await navigator.storage.persisted();
@@ -43,7 +50,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
       return {
         status: 'granted',
         persisted: true,
-        message: 'التخزين الدائم مُفعّل؛ لن يحذف المتصفح بيانات التطبيق تلقائيًا في الظروف المعتادة.',
+        message: AR_STRINGS.storage.alreadyPersisted,
         usageBytes,
         quotaBytes,
       };
@@ -53,8 +60,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
       return {
         status: 'unsupported',
         persisted: false,
-        message:
-          'لا يدعم هذا المتصفح طلب التخزين الدائم (navigator.storage.persist). احتفظ بنسخة احتياطية JSON دوريًا.',
+        message: AR_STRINGS.storage.persistApiUnsupported,
         usageBytes,
         quotaBytes,
       };
@@ -65,7 +71,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
       return {
         status: 'granted',
         persisted: true,
-        message: 'وافق المتصفح على منح التخزين الدائم لحماية بياناتك المحلية.',
+        message: AR_STRINGS.storage.granted,
         usageBytes,
         quotaBytes,
       };
@@ -74,8 +80,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
     return {
       status: 'denied',
       persisted: false,
-      message:
-        'لم يمنح المتصفح إذن التخزين الدائم؛ قد تُحذف بيانات IndexedDB عند امتلاء مساحة الجهاز. يُنصح بتصدير نسخة احتياطية JSON دوريًا.',
+      message: AR_STRINGS.storage.denied,
       usageBytes,
       quotaBytes,
     };
@@ -83,8 +88,7 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
     return {
       status: 'error',
       persisted: false,
-      message:
-        'تعذّر التحقق من حالة التخزين الدائم في المتصفح. لا تقلق، يمكنك المتابعة مع الحرص على النسخ الاحتياطي JSON.',
+      message: AR_STRINGS.storage.checkError,
       usageBytes,
       quotaBytes,
     };
@@ -93,19 +97,19 @@ export async function requestStoragePersistence(): Promise<StoragePersistenceRep
 
 export function formatStorageBytes(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes)) {
-    return 'غير متاح';
+    return AR_STRINGS.storage.bytesUnavailable;
   }
   if (bytes < 1024) {
-    return `${bytes} بايت`;
+    return AR_STRINGS.storage.formatBytes(bytes, 'بايت');
   }
   const kb = bytes / 1024;
   if (kb < 1024) {
-    return `${kb.toFixed(1)} كيلوبايت`;
+    return AR_STRINGS.storage.formatBytes(kb.toFixed(1), 'كيلوبايت');
   }
   const mb = kb / 1024;
   if (mb < 1024) {
-    return `${mb.toFixed(1)} ميجابايت`;
+    return AR_STRINGS.storage.formatBytes(mb.toFixed(1), 'ميجابايت');
   }
   const gb = mb / 1024;
-  return `${gb.toFixed(2)} جيجابايت`;
+  return AR_STRINGS.storage.formatBytes(gb.toFixed(2), 'جيجابايت');
 }

@@ -17,6 +17,7 @@ import {
   getWeekRange,
 } from '@/src/domain/cairoCalendar';
 import {getSectionMeta, type Phase1SectionId} from '@/src/domain/navigation';
+import {AR_STRINGS} from '@/src/i18n/ar';
 
 interface HomeOverviewProps {
   onNavigate: (section: Phase1SectionId) => void;
@@ -37,10 +38,10 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
               id="daily-assistant-heading"
               className="text-base font-semibold text-slate-100"
             >
-              رسالة المساعد اليومية
+              {AR_STRINGS.home.dailyAssistantTitle}
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-slate-300">
-              أهلًا بك في RGA3 — راجع! لسه ما سجلناش مواد أو مهام لحد دلوقتي. أول خطوة نعملها هي إضافة موادك ودروسك علشان نرتب خطة الأسبوع بوضوح من غير ما يتراكم علينا حاجة.
+              {AR_STRINGS.home.dailyAssistantEmptyMessage}
             </p>
           </div>
           <button
@@ -48,7 +49,7 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
             onClick={() => onNavigate('subjects')}
             className="self-start sm:self-center min-h-10 px-4 py-2 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-slate-100 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
-            ابدأ بإضافة المواد
+            {AR_STRINGS.home.startAddSubjects}
           </button>
         </div>
       </section>
@@ -65,10 +66,10 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
               id="current-task-heading"
               className="text-base font-semibold text-slate-100"
             >
-              المهمة الحالية
+              {AR_STRINGS.home.currentTaskTitle}
             </h2>
             <p className="text-sm text-slate-400 leading-relaxed">
-              لا توجد مهمة نشطة حاليًا. عند إضافة مهامك، سيحدد المساعد المهمة الأولى وفق الأولوية.
+              {AR_STRINGS.home.currentTaskEmpty}
             </p>
           </div>
           <div>
@@ -77,7 +78,7 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
               onClick={() => onNavigate('tasks')}
               className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              الانتقال إلى المهام
+              {AR_STRINGS.home.goToTasks}
             </button>
           </div>
         </section>
@@ -91,17 +92,21 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
             id="today-progress-heading"
             className="text-base font-semibold text-slate-100"
           >
-            تقدم اليوم
+            {AR_STRINGS.home.todayProgressTitle}
           </h2>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <p className="text-xs text-slate-400">المهام المكتملة</p>
+              <p className="text-xs text-slate-400">
+                {AR_STRINGS.home.completedTasksCountLabel}
+              </p>
               <p className="text-2xl font-bold text-slate-100 tabular-nums">
                 0 / 0
               </p>
             </div>
             <div className="space-y-1">
-              <p className="text-xs text-slate-400">نسبة الإنجاز</p>
+              <p className="text-xs text-slate-400">
+                {AR_STRINGS.home.completionRateLabel}
+              </p>
               <p className="text-2xl font-bold text-slate-100 tabular-nums">
                 0%
               </p>
@@ -118,10 +123,10 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
             id="remaining-tasks-heading"
             className="text-base font-semibold text-slate-100"
           >
-            المهام الأساسية المتبقية
+            {AR_STRINGS.home.remainingTasksTitle}
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            لا توجد مهام متبقية لليوم حتى الآن.
+            {AR_STRINGS.home.remainingTasksEmpty}
           </p>
         </section>
 
@@ -134,10 +139,10 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
             id="backlog-heading"
             className="text-base font-semibold text-slate-100"
           >
-            التراكمات المهمة
+            {AR_STRINGS.home.backlogTitle}
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            لا توجد دروس أو مهام متراكمة مسجلة حاليًا.
+            {AR_STRINGS.home.backlogEmpty}
           </p>
         </section>
       </div>
@@ -152,11 +157,11 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
             id="weekly-summary-heading"
             className="text-base font-semibold text-slate-100"
           >
-            ملخص الخطة الأسبوعية
+            {AR_STRINGS.home.weeklySummaryTitle}
           </h2>
           <p className="text-sm text-slate-300 tabular-nums">{weekRangeLabel}</p>
           <p className="text-xs text-slate-400">
-            الأسبوع الدراسي يبدأ يوم السبت وينتهي يوم الجمعة بتوقيت القاهرة.
+            {AR_STRINGS.home.weeklySummarySubtitle}
           </p>
         </div>
         <button
@@ -164,7 +169,7 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
           onClick={() => onNavigate('plan')}
           className="self-start sm:self-center min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
         >
-          عرض الخطة الدراسية
+          {AR_STRINGS.home.viewStudyPlan}
         </button>
       </section>
     </div>
@@ -183,17 +188,32 @@ function getPersistenceStatusLabel(
   report: StoragePersistenceReport | null,
 ): {label: string; toneClass: string} {
   if (!report) {
-    return {label: 'جارٍ الفحص...', toneClass: 'text-slate-300'};
+    return {
+      label: AR_STRINGS.settings.persistenceChecking,
+      toneClass: 'text-slate-300',
+    };
   }
   switch (report.status) {
     case 'granted':
-      return {label: 'مُفعّل (محمي)', toneClass: 'text-emerald-300'};
+      return {
+        label: AR_STRINGS.settings.persistenceGranted,
+        toneClass: 'text-emerald-300',
+      };
     case 'denied':
-      return {label: 'غير مُفعّل (مرفوض من المتصفح)', toneClass: 'text-amber-300'};
+      return {
+        label: AR_STRINGS.settings.persistenceDenied,
+        toneClass: 'text-amber-300',
+      };
     case 'unsupported':
-      return {label: 'غير مدعوم في هذا المتصفح', toneClass: 'text-amber-300'};
+      return {
+        label: AR_STRINGS.settings.persistenceUnsupported,
+        toneClass: 'text-amber-300',
+      };
     case 'error':
-      return {label: 'تعذّر التحقق', toneClass: 'text-rose-300'};
+      return {
+        label: AR_STRINGS.settings.persistenceError,
+        toneClass: 'text-rose-300',
+      };
   }
 }
 
@@ -219,7 +239,7 @@ function SettingsStorageOverview({
               id="storage-status-heading"
               className="text-lg font-semibold text-slate-100"
             >
-              قاعدة البيانات المحلية والتخزين الدائم
+              {AR_STRINGS.settings.storageHeading}
             </h2>
           </div>
           <button
@@ -228,13 +248,17 @@ function SettingsStorageOverview({
             disabled={isCheckingStorage}
             className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 disabled:opacity-50 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
-            {isCheckingStorage ? 'جارٍ الفحص...' : 'إعادة فحص التخزين الدائم'}
+            {isCheckingStorage
+              ? AR_STRINGS.settings.checkingPersistence
+              : AR_STRINGS.settings.recheckPersistence}
           </button>
         </div>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <div className="space-y-1">
-            <dt className="text-xs text-slate-400">حالة قاعدة IndexedDB (Dexie)</dt>
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.dbStatusLabel}
+            </dt>
             <dd
               className={`text-sm font-semibold ${
                 dbStatus === null
@@ -245,31 +269,40 @@ function SettingsStorageOverview({
               }`}
             >
               {dbStatus === null
-                ? 'جارٍ الفتح...'
+                ? AR_STRINGS.settings.dbOpening
                 : dbStatus.ok
-                  ? `متصلة وجاهزة (${dbStatus.databaseName} · الإصدار ${dbStatus.schemaVersion})`
-                  : 'تعذّر فتح قاعدة البيانات'}
+                  ? AR_STRINGS.settings.dbConnected(
+                      dbStatus.databaseName,
+                      dbStatus.schemaVersion,
+                    )
+                  : AR_STRINGS.settings.dbOpenFailed}
             </dd>
           </div>
 
           <div className="space-y-1">
-            <dt className="text-xs text-slate-400">حالة التخزين الدائم (navigator.storage.persist)</dt>
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.persistenceStatusLabel}
+            </dt>
             <dd className={`text-sm font-semibold ${persistenceMeta.toneClass}`}>
               {persistenceMeta.label}
             </dd>
           </div>
 
           <div className="space-y-1">
-            <dt className="text-xs text-slate-400">المساحة المستخدمة / المتاحة تقريبًا</dt>
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.quotaUsageLabel}
+            </dt>
             <dd className="text-sm text-slate-200 tabular-nums">
               {persistenceReport
                 ? `${formatStorageBytes(persistenceReport.usageBytes)} / ${formatStorageBytes(persistenceReport.quotaBytes)}`
-                : 'جارٍ الحساب...'}
+                : AR_STRINGS.settings.calculatingQuota}
             </dd>
           </div>
 
           <div className="space-y-1">
-            <dt className="text-xs text-slate-400">الجداول المسجلة في db.tables</dt>
+            <dt className="text-xs text-slate-400">
+              {AR_STRINGS.settings.registeredTablesLabel}
+            </dt>
             <dd className="text-xs sm:text-sm text-slate-300 font-mono leading-relaxed" dir="ltr">
               {dbStatus?.tableNames.length
                 ? dbStatus.tableNames.join(', ')
@@ -295,11 +328,15 @@ function SettingsStorageOverview({
         <div className="flex items-center gap-2.5">
           <HardDrive className="w-5 h-5 text-slate-400 shrink-0" aria-hidden="true" />
           <h3 className="text-base font-semibold text-slate-100">
-            النسخ الاحتياطي والاستيراد (JSON)
+            {AR_STRINGS.settings.backupSectionTitle}
           </h3>
         </div>
         <p className="text-sm text-slate-400 leading-relaxed">
-          تم بناء دالة التصدير التلقائي الشاملة عبر <code className="font-mono text-slate-300" dir="ltr">db.tables</code> في طبقة قاعدة البيانات بحيث تشمل أي جداول مستقبلية تلقائيًا دون تعديل. ستُضاف واجهة تنزيل الملف والاستيراد الآمن مع التحقق وحذف البيانات في المهمة 10.
+          {AR_STRINGS.settings.backupSectionLead}{' '}
+          <code className="font-mono text-slate-300" dir="ltr">
+            db.tables
+          </code>{' '}
+          {AR_STRINGS.settings.backupSectionTail}
         </p>
       </section>
 
@@ -309,7 +346,7 @@ function SettingsStorageOverview({
           onClick={onBackHome}
           className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
         >
-          العودة إلى الرئيسية
+          {AR_STRINGS.common.backToHome}
         </button>
       </div>
     </div>
@@ -327,7 +364,7 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
   return (
     <section className="rounded-xl border border-slate-800/80 bg-[#121824] p-6 sm:p-8 space-y-4 max-w-2xl">
       <div className="flex items-center gap-2 text-xs text-slate-400">
-        <span>قسم المرحلة الأولى</span>
+        <span>{AR_STRINGS.common.phase1SectionLabel}</span>
         <span aria-hidden="true">·</span>
         <span>{meta.plannedTaskLabel}</span>
       </div>
@@ -341,7 +378,7 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
           onClick={onBackHome}
           className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
         >
-          العودة إلى الرئيسية
+          {AR_STRINGS.common.backToHome}
         </button>
       </div>
     </section>
@@ -392,7 +429,7 @@ export default function App() {
     >
       <div className="mb-6 pb-4 border-b border-slate-800/70 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-400">
         <div className="flex flex-wrap items-center gap-2">
-          <span>اليوم (القاهرة):</span>
+          <span>{AR_STRINGS.topBar.todayLabel}</span>
           <span className="text-slate-200 font-medium">{todayArabic}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums text-slate-400" dir="ltr">
@@ -400,7 +437,7 @@ export default function App() {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span>الأسبوع الحالي:</span>
+          <span>{AR_STRINGS.topBar.currentWeekLabel}</span>
           <span className="text-slate-200 font-medium tabular-nums">
             {weekRangeLabel}
           </span>
@@ -416,7 +453,7 @@ export default function App() {
             <ShieldAlert className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-sm font-semibold text-rose-200">
-                تنبيه قاعدة البيانات المحلية
+                {AR_STRINGS.alerts.dbErrorTitle}
               </p>
               <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed">
                 {dbStatus.errorMessage}
@@ -429,7 +466,7 @@ export default function App() {
               onClick={() => setActiveSection('settings')}
               className="self-start sm:self-center min-h-9 px-3.5 py-1.5 rounded-lg border border-rose-400/40 text-rose-200 hover:bg-rose-500/15 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
             >
-              عرض التفاصيل في الإعدادات
+              {AR_STRINGS.alerts.viewSettingsDetails}
             </button>
           )}
         </div>
@@ -444,7 +481,7 @@ export default function App() {
             <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-sm font-semibold text-amber-200">
-                التخزين الدائم غير مُفعّل في المتصفح
+                {AR_STRINGS.alerts.persistenceWarningTitle}
               </p>
               <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
                 {persistenceReport.message}
@@ -458,7 +495,7 @@ export default function App() {
                 onClick={() => setActiveSection('settings')}
                 className="min-h-9 px-3.5 py-1.5 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/15 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
-                تفاصيل التخزين
+                {AR_STRINGS.alerts.storageDetailsAction}
               </button>
             )}
             <button
@@ -466,7 +503,7 @@ export default function App() {
               onClick={() => setDismissedPersistenceAlert(true)}
               className="min-h-9 px-3 py-1.5 rounded-lg text-amber-200/80 hover:text-amber-100 hover:bg-amber-500/10 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
-              إخفاء التنبيه
+              {AR_STRINGS.alerts.dismissAlert}
             </button>
           </div>
         </div>

@@ -1,29 +1,73 @@
-export const CAIRO_TIME_ZONE = 'Africa/Cairo';
+export const DEFAULT_TIME_ZONE = 'Africa/Cairo';
+export const CAIRO_TIME_ZONE = DEFAULT_TIME_ZONE;
 
 export type DateOnlyString = `${number}-${string}-${string}`;
 export type TimeOnlyString = `${string}:${string}`;
 
 /**
- * فهرس أيام الأسبوع المصري:
- * 0 = السبت، 1 = الأحد، 2 = الاثنين، 3 = الثلاثاء، 4 = الأربعاء، 5 = الخميس، 6 = الجمعة
+ * فهرس أيام الأسبوع القياسي (مطابق لـ Date.getUTCDay):
+ * 0 = الأحد، 1 = الاثنين، 2 = الثلاثاء، 3 = الأربعاء، 4 = الخميس، 5 = الجمعة، 6 = السبت
+ */
+export type StandardWeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * بداية الأسبوع الافتراضية: السبت (6 وفق الترقيم القياسي).
+ */
+export const DEFAULT_WEEK_START_DAY: StandardWeekdayIndex = 6;
+
+/**
+ * فهرس أيام الأسبوع المصري نسبيًا لبداية الأسبوع:
+ * 0 = اليوم الأول في الأسبوع (السبت افتراضيًا)، ...، 6 = آخر يوم في الأسبوع (الجمعة افتراضيًا)
  */
 export type EgyptianWeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface EgyptianWeekdayMeta {
   index: EgyptianWeekdayIndex;
+  standardDay: StandardWeekdayIndex;
   name: string;
   shortName: string;
 }
 
-export const EGYPTIAN_WEEK_DAYS: readonly EgyptianWeekdayMeta[] = [
-  {index: 0, name: 'السبت', shortName: 'سبت'},
-  {index: 1, name: 'الأحد', shortName: 'أحد'},
-  {index: 2, name: 'الاثنين', shortName: 'اثنين'},
-  {index: 3, name: 'الثلاثاء', shortName: 'ثلاثاء'},
-  {index: 4, name: 'الأربعاء', shortName: 'أربعاء'},
-  {index: 5, name: 'الخميس', shortName: 'خميس'},
-  {index: 6, name: 'الجمعة', shortName: 'جمعة'},
+export const STANDARD_WEEK_DAYS: readonly {
+  standardDay: StandardWeekdayIndex;
+  name: string;
+  shortName: string;
+}[] = [
+  {standardDay: 0, name: 'الأحد', shortName: 'أحد'},
+  {standardDay: 1, name: 'الاثنين', shortName: 'اثنين'},
+  {standardDay: 2, name: 'الثلاثاء', shortName: 'ثلاثاء'},
+  {standardDay: 3, name: 'الأربعاء', shortName: 'أربعاء'},
+  {standardDay: 4, name: 'الخميس', shortName: 'خميس'},
+  {standardDay: 5, name: 'الجمعة', shortName: 'جمعة'},
+  {standardDay: 6, name: 'السبت', shortName: 'سبت'},
 ] as const;
+
+export const EGYPTIAN_WEEK_DAYS: readonly EgyptianWeekdayMeta[] = [
+  {index: 0, standardDay: 6, name: 'السبت', shortName: 'سبت'},
+  {index: 1, standardDay: 0, name: 'الأحد', shortName: 'أحد'},
+  {index: 2, standardDay: 1, name: 'الاثنين', shortName: 'اثنين'},
+  {index: 3, standardDay: 2, name: 'الثلاثاء', shortName: 'ثلاثاء'},
+  {index: 4, standardDay: 3, name: 'الأربعاء', shortName: 'أربعاء'},
+  {index: 5, standardDay: 4, name: 'الخميس', shortName: 'خميس'},
+  {index: 6, standardDay: 5, name: 'الجمعة', shortName: 'جمعة'},
+] as const;
+
+export function getOrderedWeekDays(
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
+): readonly EgyptianWeekdayMeta[] {
+  const ordered: EgyptianWeekdayMeta[] = [];
+  for (let offset = 0; offset < 7; offset += 1) {
+    const standardDay = ((weekStartDay + offset) % 7) as StandardWeekdayIndex;
+    const dayMeta = STANDARD_WEEK_DAYS[standardDay];
+    ordered.push({
+      index: offset as EgyptianWeekdayIndex,
+      standardDay,
+      name: dayMeta.name,
+      shortName: dayMeta.shortName,
+    });
+  }
+  return ordered;
+}
 
 export interface WeekRange {
   start: DateOnlyString;
@@ -118,18 +162,42 @@ export function formatDateOnly(
   return formatted;
 }
 
-const cairoPartsFormatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: CAIRO_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const partsFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
-export function getCairoDateTimeParts(date: Date = new Date()): CairoDateTimeParts {
-  const parts = cairoPartsFormatter.formatToParts(date);
+export function isValidTimeZone(timeZone: string): boolean {
+  if (!timeZone || typeof timeZone !== 'string') {
+    return false;
+  }
+  try {
+    new Intl.DateTimeFormat('en-US', {timeZone});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getDateTimePartsFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = partsFormatterCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    partsFormatterCache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+export function getCairoDateTimeParts(
+  date: Date = new Date(),
+  timeZone: string = DEFAULT_TIME_ZONE,
+): CairoDateTimeParts {
+  const parts = getDateTimePartsFormatter(timeZone).formatToParts(date);
   const lookup: Record<string, string> = {};
   for (const part of parts) {
     if (part.type !== 'literal') {
@@ -154,33 +222,40 @@ export function getCairoDateTimeParts(date: Date = new Date()): CairoDateTimePar
   };
 }
 
-export function getCairoTodayDateOnly(now: Date = new Date()): DateOnlyString {
-  return getCairoDateTimeParts(now).date;
+export function getCairoTodayDateOnly(
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_TIME_ZONE,
+): DateOnlyString {
+  return getCairoDateTimeParts(now, timeZone).date;
 }
 
 /**
- * يحسب فرق التوقيت الفعلي لمدينة القاهرة بالدقائق مقارنةً بتوقيت UTC
- * عند لحظة زمنية محددة (يتعامل تلقائيًا مع التوقيت الصيفي والشتوي).
+ * يحسب فرق التوقيت الفعلي للمنطقة الزمنية المحددة (الافتراضي Africa/Cairo)
+ * بالدقائق مقارنةً بتوقيت UTC عند لحظة زمنية محددة (يتعامل تلقائيًا مع التوقيت الصيفي والشتوي).
  */
-export function getCairoOffsetMinutes(date: Date): number {
-  const cairoParts = getCairoDateTimeParts(date);
-  const cairoAsUtcMs = Date.UTC(
-    cairoParts.year,
-    cairoParts.month - 1,
-    cairoParts.day,
-    cairoParts.hour,
-    cairoParts.minute,
+export function getCairoOffsetMinutes(
+  date: Date,
+  timeZone: string = DEFAULT_TIME_ZONE,
+): number {
+  const localParts = getCairoDateTimeParts(date, timeZone);
+  const localAsUtcMs = Date.UTC(
+    localParts.year,
+    localParts.month - 1,
+    localParts.day,
+    localParts.hour,
+    localParts.minute,
     0,
     0,
   );
   const utcMinuteAlignedMs =
     Math.floor(date.getTime() / 60_000) * 60_000;
-  return Math.round((cairoAsUtcMs - utcMinuteAlignedMs) / 60_000);
+  return Math.round((localAsUtcMs - utcMinuteAlignedMs) / 60_000);
 }
 
 export type CairoDateTimeConversionInvalidReason =
   | 'invalid_date_format'
   | 'invalid_time_format'
+  | 'invalid_time_zone'
   | 'non_existent_time';
 
 export type CairoDateTimeConversionResult =
@@ -195,19 +270,24 @@ export type CairoDateTimeConversionResult =
     };
 
 /**
- * يحوّل تاريخًا ووقتًا محليًا بتوقيت القاهرة إلى كائن Date (UTC instant) وفق السياسة المعتمدة:
+ * يحوّل تاريخًا ووقتًا محليًا في المنطقة الزمنية المحددة (الافتراضي Africa/Cairo)
+ * إلى كائن Date (UTC instant) وفق السياسة المعتمدة:
  * - الوقت غير الموجود (فجوة بدء التوقيت الصيفي): يُرفض صراحةً دون إزاحة صامتة.
  * - الوقت المتكرر (انتهاء التوقيت الصيفي): يُختار الظهور الأول (الأسبق زمنيًا) مع isRepeated: true.
  */
 export function cairoDateTimeToUtcDate(
   dateStr: DateOnlyString,
   timeStr: TimeOnlyString = '00:00',
+  timeZone: string = DEFAULT_TIME_ZONE,
 ): CairoDateTimeConversionResult {
   if (!isValidDateOnly(dateStr)) {
     return {ok: false, reason: 'invalid_date_format'};
   }
   if (!isValidTimeOnly(timeStr)) {
     return {ok: false, reason: 'invalid_time_format'};
+  }
+  if (!isValidTimeZone(timeZone)) {
+    return {ok: false, reason: 'invalid_time_zone'};
   }
 
   const {year, month, day} = parseDateOnly(dateStr);
@@ -224,7 +304,7 @@ export function cairoDateTimeToUtcDate(
 
   const candidateMsSet = new Set<number>();
   for (const sampleMs of sampleInstantsMs) {
-    const offsetMinutes = getCairoOffsetMinutes(new Date(sampleMs));
+    const offsetMinutes = getCairoOffsetMinutes(new Date(sampleMs), timeZone);
     candidateMsSet.add(wallUtcMs - offsetMinutes * 60_000);
   }
 
@@ -233,7 +313,7 @@ export function cairoDateTimeToUtcDate(
 
   for (const candidateMs of sortedCandidates) {
     const candidateDate = new Date(candidateMs);
-    const roundTrip = getCairoDateTimeParts(candidateDate);
+    const roundTrip = getCairoDateTimeParts(candidateDate, timeZone);
     if (roundTrip.date === dateStr && roundTrip.time === timeStr) {
       matchingDates.push(candidateDate);
     }
@@ -278,24 +358,28 @@ export function diffDays(
 }
 
 /**
- * يعيد فهرس اليوم وفق الأسبوع المصري:
- * 0 = السبت، 1 = الأحد، ..., 6 = الجمعة
+ * يعيد فهرس اليوم نسبيًا لبداية الأسبوع المحددة (الافتراضي 6 = السبت).
+ * عند الافتراضي: 0 = السبت، 1 = الأحد، ..., 6 = الجمعة.
  */
 export function getEgyptianDayOfWeek(
   dateStr: DateOnlyString,
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
 ): EgyptianWeekdayIndex {
   const jsDay = new Date(dateOnlyToUtcMs(dateStr)).getUTCDay();
-  // في JS: 0=الأحد .. 6=السبت. نُحوّل بحيث يصبح 6(السبت)=0، 0(الأحد)=1، ...، 5(الجمعة)=6
-  return ((jsDay + 1) % 7) as EgyptianWeekdayIndex;
+  return (((jsDay - weekStartDay) + 7) % 7) as EgyptianWeekdayIndex;
 }
 
 export function getEgyptianDayName(dateStr: DateOnlyString): string {
-  return EGYPTIAN_WEEK_DAYS[getEgyptianDayOfWeek(dateStr)].name;
+  const jsDay = new Date(dateOnlyToUtcMs(dateStr)).getUTCDay();
+  return STANDARD_WEEK_DAYS[jsDay].name;
 }
 
-export function getWeekRange(dateStr: DateOnlyString): WeekRange {
-  const dayOffsetFromSaturday = getEgyptianDayOfWeek(dateStr);
-  const start = addDays(dateStr, -dayOffsetFromSaturday);
+export function getWeekRange(
+  dateStr: DateOnlyString,
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
+): WeekRange {
+  const dayOffsetFromWeekStart = getEgyptianDayOfWeek(dateStr, weekStartDay);
+  const start = addDays(dateStr, -dayOffsetFromWeekStart);
   const days: DateOnlyString[] = [];
   for (let i = 0; i < 7; i += 1) {
     days.push(addDays(start, i));
@@ -310,8 +394,9 @@ export function getWeekRange(dateStr: DateOnlyString): WeekRange {
 export function shiftWeek(
   dateStr: DateOnlyString,
   deltaWeeks: number,
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
 ): WeekRange {
-  return getWeekRange(addDays(dateStr, deltaWeeks * 7));
+  return getWeekRange(addDays(dateStr, deltaWeeks * 7), weekStartDay);
 }
 
 export function shiftMonth(
@@ -325,7 +410,11 @@ export function shiftMonth(
   return {year: nextYear, month: nextMonth};
 }
 
-export function getMonthInfo(year: number, month: number): MonthGridInfo {
+export function getMonthInfo(
+  year: number,
+  month: number,
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
+): MonthGridInfo {
   if (month < 1 || month > 12) {
     throw new Error(`شهر غير صالح: ${month}`);
   }
@@ -333,7 +422,7 @@ export function getMonthInfo(year: number, month: number): MonthGridInfo {
   const start = formatDateOnly(year, month, 1);
   const end = formatDateOnly(year, month, daysInMonth);
 
-  const leadingDays = getEgyptianDayOfWeek(start);
+  const leadingDays = getEgyptianDayOfWeek(start, weekStartDay);
   const gridStart = addDays(start, -leadingDays);
   const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
 

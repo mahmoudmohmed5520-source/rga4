@@ -1,14 +1,33 @@
 import Dexie, {type Table} from 'dexie';
 import {
+  DEFAULT_TIME_ZONE,
+  DEFAULT_WEEK_START_DAY,
   getCairoTodayDateOnly,
   type DateOnlyString,
   type EgyptianWeekdayIndex,
+  type StandardWeekdayIndex,
   type TimeOnlyString,
 } from '@/src/domain/cairoCalendar';
+import {AR_STRINGS} from '@/src/i18n/ar';
 
-export const APP_OFFICIAL_NAME = 'RGA3 — راجع';
+export const APP_OFFICIAL_NAME = AR_STRINGS.app.name;
 export const DATABASE_NAME = 'rga3_database';
 export const SCHEMA_VERSION = 1;
+
+export const APP_SETTING_KEYS = {
+  timeZone: 'timeZone',
+  weekStartDay: 'weekStartDay',
+} as const;
+
+export interface DefaultCalendarSettings {
+  timeZone: string;
+  weekStartDay: StandardWeekdayIndex;
+}
+
+export const DEFAULT_APP_SETTINGS: DefaultCalendarSettings = {
+  timeZone: DEFAULT_TIME_ZONE,
+  weekStartDay: DEFAULT_WEEK_START_DAY,
+};
 
 const EXCLUDED_EXPORT_SETTING_KEYS = new Set(['geminiApiKey']);
 
@@ -177,12 +196,60 @@ export interface DatabaseInitResult {
 export function formatStorageErrorMessage(error: unknown): string {
   const errName = error instanceof Error ? error.name : '';
   if (errName === 'QuotaExceededError') {
-    return 'مساحة التخزين المتاحة للمتصفح ممتلئة. يُرجى تفريغ مساحة أو تصدير نسخة احتياطية فورًا.';
+    return AR_STRINGS.db.quotaExceededError;
   }
   if (errName === 'SecurityError' || errName === 'InvalidStateError') {
-    return 'تعذّر فتح قاعدة البيانات المحلية IndexedDB (قد يكون المتصفح في وضع التصفح الخاص أو يمنع التخزين المحلي).';
+    return AR_STRINGS.db.blockedOrPrivateError;
   }
-  return 'حدث خطأ أثناء تهيئة قاعدة البيانات المحلية IndexedDB. تحقق من إعدادات المتصفح دون فقدان بقية الواجهة.';
+  return AR_STRINGS.db.genericOpenError;
+}
+
+export interface AppSettingsStoreLike {
+  get: (key: string) => Promise<AppSettingRecord | undefined>;
+  put: (item: AppSettingRecord) => Promise<string>;
+}
+
+/**
+ * يضيف القيم الافتراضية للمنطقة الزمنية (Africa/Cairo) وبداية الأسبوع (السبت = 6)
+ * داخل جدول appSettings عند غيابها فقط دون الكتابة فوق اختيارات المستخدم الحالية.
+ */
+export async function ensureDefaultAppSettingsInStore(
+  store: AppSettingsStoreLike,
+  now: Date = new Date(),
+): Promise<{addedKeys: string[]}> {
+  const timestamp = now.toISOString();
+  const addedKeys: string[] = [];
+
+  const existingTimeZone = await store.get(APP_SETTING_KEYS.timeZone);
+  if (!existingTimeZone) {
+    await store.put({
+      key: APP_SETTING_KEYS.timeZone,
+      value: DEFAULT_APP_SETTINGS.timeZone,
+      updatedAt: timestamp,
+    });
+    addedKeys.push(APP_SETTING_KEYS.timeZone);
+  }
+
+  const existingWeekStartDay = await store.get(APP_SETTING_KEYS.weekStartDay);
+  if (!existingWeekStartDay) {
+    await store.put({
+      key: APP_SETTING_KEYS.weekStartDay,
+      value: DEFAULT_APP_SETTINGS.weekStartDay,
+      updatedAt: timestamp,
+    });
+    addedKeys.push(APP_SETTING_KEYS.weekStartDay);
+  }
+
+  return {addedKeys};
+}
+
+export async function ensureDefaultAppSettings(
+  database: Rga3Database = db,
+  now: Date = new Date(),
+): Promise<{addedKeys: string[]}> {
+  return database.transaction('rw', database.appSettings, () =>
+    ensureDefaultAppSettingsInStore(database.appSettings, now),
+  );
 }
 
 export async function initializeDatabase(
@@ -190,6 +257,7 @@ export async function initializeDatabase(
 ): Promise<DatabaseInitResult> {
   try {
     await database.open();
+    await ensureDefaultAppSettings(database);
     return {
       ok: true,
       databaseName: database.name,
@@ -234,6 +302,7 @@ export interface DatabaseBackupSnapshot {
 export async function collectDatabaseSnapshot(
   database: ExportableDatabaseLike,
   now: Date = new Date(),
+  timeZone: string = DEFAULT_TIME_ZONE,
 ): Promise<DatabaseBackupSnapshot> {
   const tables: Record<string, unknown[]> = {};
   let totalRecords = 0;
@@ -260,7 +329,7 @@ export async function collectDatabaseSnapshot(
     app: APP_OFFICIAL_NAME,
     schemaVersion: database.verno,
     exportedAt: now.toISOString(),
-    exportedCairoDate: getCairoTodayDateOnly(now),
+    exportedCairoDate: getCairoTodayDateOnly(now, timeZone),
     tableCount: database.tables.length,
     totalRecords,
     tables,
