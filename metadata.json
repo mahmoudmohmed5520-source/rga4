@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "RGA3 — راجع",
+  "description": "مساعد دراسي شخصي ذكي يتابع التقدم وينظم المهام ويكتشف التراكمات وفق التقويم المصري.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
