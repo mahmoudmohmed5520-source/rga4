@@ -2,8 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * نظام التصميم المركزي — RGA3 — راجع
- * شبكة مسافات 8px · انحناء موحّد 16px للبطاقات والأزرار · ظل سفلي خفيف (6px) للزر الأساسي فقط
+ * نظام التصميم المركزي — RGA3 — راجع (المهمة 6.5 — النسخة المنقّحة)
+ * طبقات داكنة محايدة (فحمي/برقوقي دافئ) وفاتحة دافئة (كريمي) · الخمري والذهبي للهوية فقط
+ * شبكة مسافات 8px · انحناء موحّد 16px للبطاقات والأزرار · ظل خفيف جدًا للزر الأساسي فقط
  */
 :root {
   --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
@@ -20,64 +21,88 @@
 
   /* الوضع الفاتح */
   --bg-canvas: #FBF7F2;
-  --bg-sidebar: #F6EFE7;
+  --bg-section: #F3EBE4;
+  --bg-sidebar: #F3EBE4;
   --bg-card: #FFFFFF;
-  --bg-surface-muted: #FBF7F2;
-  --bg-input: #F6EFE7;
-  --bg-hover: rgba(122, 42, 58, 0.07);
-  --bg-active-soft: rgba(122, 42, 58, 0.11);
-  --border-subtle: #E9DFD6;
-  --border-strong: #D5C4B6;
-  --text-primary: #2B1B1F;
-  --text-secondary: #6E4F56;
-  --cta-primary-bg: #7A2A3A;
-  --cta-primary-hover: #64212F;
-  --cta-primary-text: #FFFFFF;
-  --cta-primary-shadow: 0 6px 0 rgba(74, 18, 32, 0.22);
-  --shadow-card: 0 2px 10px rgba(43, 27, 31, 0.05);
-  --focus-ring: #7A2A3A;
-  --accent-brand: #7A2A3A;
+  --bg-card-featured: #F8F0E8;
+  --bg-surface-muted: #F3EBE4;
+  --bg-input: #FBF7F2;
 
-  /* حالات متحققة التباين (>= 4.5:1 على خلفية البطاقة #FFFFFF والخلفية #FBF7F2) */
-  --status-success: #15803D;
-  --status-success-border: rgba(21, 128, 61, 0.40);
-  --status-warning: #B45309;
-  --status-warning-border: rgba(180, 83, 9, 0.42);
+  /* ألوان الهوية (تُستخدم كلمسات مركزة فقط) */
+  --brand-burgundy: #651A29;
+  --brand-burgundy-strong: #4A1220;
+  /* الذهبي والوردي المغبر للزخرفة/الحدود فقط في الوضع الفاتح (لا يُستخدمان كنص) */
+  --brand-gold: #B88B37;
+  --brand-gold-text: #8A641B;
+  --brand-dusty-rose: #AA8189;
+  --brand-dusty-rose-text: #7B535B;
+
+  --bg-hover: rgba(101, 26, 41, 0.06);
+  --bg-active-soft: rgba(101, 26, 41, 0.10);
+  --border-subtle: #E9DFD6;
+  --border-strong: #CBB9AB;
+  --text-primary: #2B1B1F;
+  --text-secondary: #6F5B61;
+  --cta-primary-bg: #651A29;
+  --cta-primary-hover: #4A1220;
+  --cta-primary-text: #FFFFFF;
+  --cta-primary-shadow: 0 3px 10px rgba(101, 26, 41, 0.18);
+  --shadow-card: none;
+  --focus-ring: #651A29;
+  --accent-brand: #651A29;
+
+  /* حالات متحققة التباين (>= 4.5:1 على جميع الأسطح الفاتحة بما فيها #F3EBE4 و#F8F0E8) */
+  /* تم تغميق النجاح من #15803D إلى #166534 والتنبيه من #B45309 إلى #92400E لضمان AA على كل الطبقات */
+  --status-success: #166534;
+  --status-success-border: rgba(22, 101, 52, 0.36);
+  --status-warning: #92400E;
+  --status-warning-border: rgba(146, 64, 14, 0.38);
   --status-danger: #B91C1C;
-  --status-danger-border: rgba(185, 28, 28, 0.42);
+  --status-danger-border: rgba(185, 28, 28, 0.38);
 
   color-scheme: light;
 }
 
 :root.dark {
-  /* الوضع الغامق (الافتراضي: خمري داكن + ذهبي دافئ) */
-  --bg-canvas: #4A1220;
-  --bg-sidebar: #3F0F1B;
-  --bg-card: #5A1626;
-  --bg-surface-muted: #3D0E1A;
-  --bg-input: #3D0E1A;
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active-soft: rgba(232, 196, 111, 0.16);
-  --border-subtle: #7A2A3A;
-  --border-strong: #9B3C4E;
+  /* الوضع الغامق (الافتراضي: فحمي دافئ بطبقات واضحة + لمسات خمري وذهبي) */
+  --bg-canvas: #1B1719;
+  --bg-section: #211B1E;
+  --bg-sidebar: #211B1E;
+  --bg-card: #292125;
+  --bg-card-featured: #34252B;
+  --bg-surface-muted: #211B1E;
+  --bg-input: #211B1E;
+
+  /* ألوان الهوية (تُستخدم كلمسات مركزة فقط) */
+  --brand-burgundy: #651A29;
+  --brand-burgundy-strong: #7A2A3A;
+  --brand-gold: #E8C46F;
+  --brand-gold-text: #E8C46F;
+  /* #AA8189 للزخرفة فقط فوق البطاقة المميزة #34252B لأن تباينه 4.30:1 */
+  --brand-dusty-rose: #AA8189;
+  --brand-dusty-rose-text: #C7B9BD;
+
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active-soft: rgba(101, 26, 41, 0.55);
+  --border-subtle: #49363D;
+  --border-strong: #7A2A3A;
   --text-primary: #FFFFFF;
-  /* تم تحسينه من #AA8189 (3.94:1 على البطاقة و4.44:1 على الخلفية) إلى #C9A3AB (5.90:1 و6.66:1) */
-  --text-secondary: #C9A3AB;
+  --text-secondary: #C7B9BD;
   --cta-primary-bg: #E8C46F;
   --cta-primary-hover: #DFB85B;
-  --cta-primary-text: #2E2E30;
-  --cta-primary-shadow: 0 6px 0 rgba(25, 4, 10, 0.45);
-  --shadow-card: 0 4px 16px rgba(20, 3, 8, 0.22);
+  --cta-primary-text: #1B1719;
+  --cta-primary-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+  --shadow-card: none;
   --focus-ring: #E8C46F;
   --accent-brand: #E8C46F;
 
-  /* حالات متحققة التباين (>= 4.5:1 على #5A1626 و#4A1220) */
+  /* حالات متحققة التباين (>= 4.5:1 على جميع الأسطح الداكنة بما فيها #34252B) */
   --status-success: #5FD3A0;
-  --status-success-border: rgba(95, 211, 160, 0.44);
+  --status-success-border: rgba(95, 211, 160, 0.38);
   --status-warning: #F6D58A;
-  --status-warning-border: rgba(246, 213, 138, 0.44);
+  --status-warning-border: rgba(246, 213, 138, 0.38);
   --status-danger: #FF8A7A;
-  --status-danger-border: rgba(255, 138, 122, 0.46);
+  --status-danger-border: rgba(255, 138, 122, 0.40);
 
   color-scheme: dark;
 }
@@ -106,9 +131,18 @@
   }
 }
 
-.rga-card {
+@layer components {
+  .rga-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.rga-card-featured {
+  background-color: var(--bg-card-featured);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 4px solid var(--brand-burgundy);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
@@ -151,7 +185,7 @@
 }
 
 .rga-btn-primary:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(1px);
 }
 
 .rga-btn-secondary {
@@ -179,9 +213,10 @@
   background-color: var(--bg-hover);
 }
 
-.rga-focus-ring:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  .rga-focus-ring:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {

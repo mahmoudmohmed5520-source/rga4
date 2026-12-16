@@ -58,7 +58,7 @@ function HomeOverview({onNavigate, weekRangeLabel}: HomeOverviewProps) {
       {/* 1. رسالة المساعد اليومية */}
       <section
         aria-labelledby="daily-assistant-heading"
-        className="rga-card p-6"
+        className="rga-card-featured p-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
@@ -613,7 +613,7 @@ function SectionPlaceholder({sectionId, onBackHome}: SectionPlaceholderProps) {
   const meta = getSectionMeta(sectionId);
 
   return (
-    <section className="rga-card p-6 sm:p-8 space-y-4 max-w-2xl">
+    <section className="rga-card-featured p-6 sm:p-8 space-y-4 max-w-2xl">
       <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
         <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>{AR_STRINGS.common.phase1SectionLabel}</span>
@@ -726,7 +726,7 @@ export default function App() {
       activeSection={activeSection}
       onSelectSection={setActiveSection}
     >
-      <div className="mb-6 pb-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-[var(--text-secondary)]">
+      <div className="mb-6 rounded-2xl bg-[var(--bg-section)] border border-[var(--border-subtle)] px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-[var(--text-secondary)]">
         <div className="flex flex-wrap items-center gap-2">
           <Calendar
             className="w-4 h-4 text-[var(--accent-brand)] shrink-0"
@@ -842,7 +842,7 @@ export default function App() {
               onClick={() => setSubjectsSubTab('curriculum')}
               className={`min-h-11 px-4 py-2 rounded-2xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 rga-focus-ring ${
                 subjectsSubTab === 'curriculum'
-                  ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                  ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-strong)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
               }`}
             >
@@ -855,7 +855,7 @@ export default function App() {
               onClick={() => setSubjectsSubTab('weeklySchedule')}
               className={`min-h-11 px-4 py-2 rounded-2xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 rga-focus-ring ${
                 subjectsSubTab === 'weeklySchedule'
-                  ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                  ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-strong)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
               }`}
             >

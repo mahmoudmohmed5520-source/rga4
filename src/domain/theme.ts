@@ -18,12 +18,20 @@ export function toggleAppTheme(current: AppTheme): AppTheme {
 
 export interface ThemePaletteTokens {
   bgCanvas: string;
+  bgSection: string;
   bgCard: string;
+  bgCardFeatured: string;
   bgInput: string;
   borderSubtle: string;
+  brandBurgundy: string;
+  brandBurgundyStrong: string;
+  brandGold: string;
+  brandGoldText: string;
+  brandDustyRose: string;
   textPrimary: string;
   textSecondary: string;
   ctaPrimaryBg: string;
+  ctaPrimaryHover: string;
   ctaPrimaryText: string;
   statusSuccess: string;
   statusWarning: string;
@@ -32,30 +40,45 @@ export interface ThemePaletteTokens {
 
 export const DESIGN_SYSTEM_PALETTES: Record<AppTheme, ThemePaletteTokens> = {
   dark: {
-    bgCanvas: '#4A1220',
-    bgCard: '#5A1626',
-    bgInput: '#3D0E1A',
-    borderSubtle: '#7A2A3A',
+    bgCanvas: '#1B1719',
+    bgSection: '#211B1E',
+    bgCard: '#292125',
+    bgCardFeatured: '#34252B',
+    bgInput: '#211B1E',
+    borderSubtle: '#49363D',
+    brandBurgundy: '#651A29',
+    brandBurgundyStrong: '#7A2A3A',
+    brandGold: '#E8C46F',
+    brandGoldText: '#E8C46F',
+    brandDustyRose: '#AA8189',
     textPrimary: '#FFFFFF',
-    // تم تعديله من #AA8189 (تباين 3.94:1 على البطاقة و4.44:1 على الخلفية) إلى #C9A3AB (تباين 5.90:1 و6.66:1)
-    textSecondary: '#C9A3AB',
+    textSecondary: '#C7B9BD',
     ctaPrimaryBg: '#E8C46F',
-    ctaPrimaryText: '#2E2E30',
+    ctaPrimaryHover: '#DFB85B',
+    ctaPrimaryText: '#1B1719',
     statusSuccess: '#5FD3A0',
     statusWarning: '#F6D58A',
     statusDanger: '#FF8A7A',
   },
   light: {
     bgCanvas: '#FBF7F2',
+    bgSection: '#F3EBE4',
     bgCard: '#FFFFFF',
-    bgInput: '#F6EFE7',
+    bgCardFeatured: '#F8F0E8',
+    bgInput: '#FBF7F2',
     borderSubtle: '#E9DFD6',
+    brandBurgundy: '#651A29',
+    brandBurgundyStrong: '#4A1220',
+    brandGold: '#B88B37',
+    brandGoldText: '#8A641B',
+    brandDustyRose: '#AA8189',
     textPrimary: '#2B1B1F',
-    textSecondary: '#6E4F56',
-    ctaPrimaryBg: '#7A2A3A',
+    textSecondary: '#6F5B61',
+    ctaPrimaryBg: '#651A29',
+    ctaPrimaryHover: '#4A1220',
     ctaPrimaryText: '#FFFFFF',
-    statusSuccess: '#15803D',
-    statusWarning: '#B45309',
+    statusSuccess: '#166534',
+    statusWarning: '#92400E',
     statusDanger: '#B91C1C',
   },
 };

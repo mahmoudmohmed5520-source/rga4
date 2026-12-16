@@ -15,6 +15,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import {DateOnlyInput} from '@/src/components/DateOnlyInput';
+import {formatStorageErrorMessage} from '@/src/db/database';
 import {
   createRecurringClass,
   deleteClassException,
@@ -26,6 +28,7 @@ import {
 import {
   DEFAULT_TIME_ZONE,
   DEFAULT_WEEK_START_DAY,
+  formatArabicDate,
   formatArabicShortDate,
   formatArabicWeekRange,
   getCairoTodayDateOnly,
@@ -37,6 +40,7 @@ import {
 import type {SubjectRecord} from '@/src/domain/curriculum';
 import {
   generateWeekSchedule,
+  resolveWeekAnchorForDate,
   shiftScheduleWeekAnchor,
   type ClassExceptionRecord,
   type RecurringClassRecord,
@@ -87,6 +91,8 @@ export function WeeklyScheduleSection() {
   );
 
   const recTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const inlineEditFormRef = useRef<HTMLFormElement | null>(null);
+  const occOverrideDateInputRef = useRef<HTMLInputElement | null>(null);
 
   // نموذج الدرس المتكرر (إضافة / تعديل)
   const [editingRecurringId, setEditingRecurringId] = useState<string | null>(
@@ -125,6 +131,23 @@ export function WeeklyScheduleSection() {
   const [occNotes, setOccNotes] = useState('');
   const [occErrors, setOccErrors] = useState<string[]>([]);
   const [weekNotice, setWeekNotice] = useState<string | null>(null);
+  const [weekError, setWeekError] = useState<string | null>(null);
+  const [highlightedDate, setHighlightedDate] = useState<DateOnlyString | null>(
+    null,
+  );
+
+  const toErrorMessage = (error: unknown) =>
+    formatStorageErrorMessage(error) ||
+    AR_STRINGS.weeklySchedule.actionFailedGeneric;
+
+  const scrollToScheduleDay = (dateStr: DateOnlyString) => {
+    if (typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-schedule-date="${dateStr}"]`)
+        ?.scrollIntoView?.({block: 'nearest'});
+    });
+  };
 
   const refreshSchedule = async (syncAnchorFromSettings = false) => {
     const snapshot = await loadWeeklyScheduleSnapshot();
@@ -186,6 +209,10 @@ export function WeeklyScheduleSection() {
           setOneOffSubjectId(snapshot.subjects[0].id);
         }
       })
+      .catch((error) => {
+        if (!active) return;
+        setWeekError(toErrorMessage(error));
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -194,6 +221,12 @@ export function WeeklyScheduleSection() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!editingOccurrence) return;
+    inlineEditFormRef.current?.scrollIntoView?.({block: 'nearest'});
+    occOverrideDateInputRef.current?.focus?.();
+  }, [editingOccurrence?.occurrenceKey]);
 
   const orderedDays = useMemo(
     () => getOrderedWeekDays(weekStartDay),
@@ -250,18 +283,22 @@ export function WeeklyScheduleSection() {
       notes: recNotes || undefined,
     };
 
-    const result = editingRecurringId
-      ? await updateRecurringClass(editingRecurringId, payload)
-      : await createRecurringClass(payload);
+    try {
+      const result = editingRecurringId
+        ? await updateRecurringClass(editingRecurringId, payload)
+        : await createRecurringClass(payload);
 
-    if (!result.ok) {
-      setRecErrors(result.errors);
-      return;
+      if (!result.ok) {
+        setRecErrors(result.errors);
+        return;
+      }
+
+      await refreshSchedule(false);
+      resetRecurringForm();
+      setRecNotice(AR_STRINGS.weeklySchedule.recurringSavedNotice);
+    } catch (error) {
+      setRecErrors([toErrorMessage(error)]);
     }
-
-    resetRecurringForm();
-    setRecNotice(AR_STRINGS.weeklySchedule.recurringSavedNotice);
-    await refreshSchedule(false);
   };
 
   const handleStartEditRecurring = (item: RecurringClassRecord) => {
@@ -279,17 +316,24 @@ export function WeeklyScheduleSection() {
   const handleConfirmDeleteRecurring = async (id: string) => {
     setRecErrors([]);
     setRecNotice(null);
-    const result = await deleteRecurringClassCascade(id);
-    if (!result.ok) {
-      setRecErrors(result.errors);
-      return;
+    try {
+      const result = await deleteRecurringClassCascade(id);
+      if (!result.ok) {
+        setRecErrors(result.errors);
+        return;
+      }
+      await refreshSchedule(false);
+      setConfirmDeleteRecId(null);
+      if (editingRecurringId === id) {
+        resetRecurringForm();
+      }
+      if (editingOccurrence?.recurringClassId === id) {
+        setEditingOccurrence(null);
+      }
+      setRecNotice(AR_STRINGS.weeklySchedule.recurringDeletedNotice);
+    } catch (error) {
+      setRecErrors([toErrorMessage(error)]);
     }
-    setConfirmDeleteRecId(null);
-    if (editingRecurringId === id) {
-      resetRecurringForm();
-    }
-    setRecNotice(AR_STRINGS.weeklySchedule.recurringDeletedNotice);
-    await refreshSchedule(false);
   };
 
   const handleSubmitOneOff = async (event: FormEvent) => {
@@ -297,47 +341,91 @@ export function WeeklyScheduleSection() {
     setOneOffErrors([]);
     setOneOffNotice(null);
 
-    const result = await upsertClassException({
-      type: 'added',
-      subjectId: oneOffSubjectId,
-      lessonTitle: oneOffLessonTitle,
-      originalDate: oneOffDate,
-      time: oneOffTime || undefined,
-      teacherName: oneOffTeacher || undefined,
-      notes: oneOffNotes || undefined,
-    });
+    try {
+      const result = await upsertClassException({
+        type: 'added',
+        subjectId: oneOffSubjectId,
+        lessonTitle: oneOffLessonTitle,
+        originalDate: oneOffDate,
+        time: oneOffTime || undefined,
+        teacherName: oneOffTeacher || undefined,
+        notes: oneOffNotes || undefined,
+      });
 
-    if (!result.ok) {
-      setOneOffErrors(result.errors);
-      return;
+      if (!result.ok) {
+        setOneOffErrors(result.errors);
+        return;
+      }
+
+      const savedDate = result.data.overrideDate || result.data.originalDate;
+      const savedTitle = result.data.lessonTitle || oneOffLessonTitle.trim();
+      const {anchorDate: nextAnchor, weekChanged} = resolveWeekAnchorForDate(
+        anchorDate,
+        savedDate,
+        weekStartDay,
+      );
+
+      await refreshSchedule(false);
+      if (weekChanged) {
+        setAnchorDate(nextAnchor);
+      }
+
+      const notice = AR_STRINGS.weeklySchedule.oneOffAddedWithDate(
+        savedTitle,
+        formatArabicDate(savedDate),
+        savedDate,
+        weekChanged,
+      );
+      setOneOffLessonTitle('');
+      setOneOffTime('');
+      setOneOffTeacher('');
+      setOneOffNotes('');
+      setOneOffNotice(notice);
+      setWeekNotice(notice);
+      setWeekError(null);
+      setHighlightedDate(savedDate);
+      scrollToScheduleDay(savedDate);
+    } catch (error) {
+      setOneOffErrors([toErrorMessage(error)]);
     }
-
-    setOneOffLessonTitle('');
-    setOneOffTime('');
-    setOneOffTeacher('');
-    setOneOffNotes('');
-    setOneOffNotice(AR_STRINGS.weeklySchedule.oneOffAddedNotice);
-    await refreshSchedule(false);
   };
 
   const handleCancelOccurrence = async (occ: ScheduledClassOccurrence) => {
-    if (!occ.recurringClassId) return;
+    if (!occ.recurringClassId) {
+      setWeekError(AR_STRINGS.weeklySchedule.validation.recurringNotFound);
+      return;
+    }
     setWeekNotice(null);
-    const result = await upsertClassException({
-      type: 'cancelled',
-      recurringClassId: occ.recurringClassId,
-      originalDate: occ.originalDate,
-    });
-    if (result.ok) {
+    setWeekError(null);
+    try {
+      const result = await upsertClassException({
+        type: 'cancelled',
+        recurringClassId: occ.recurringClassId,
+        originalDate: occ.originalDate,
+      });
+      if (!result.ok) {
+        setWeekError(
+          result.errors.join(' ') ||
+            AR_STRINGS.weeklySchedule.actionFailedGeneric,
+        );
+        return;
+      }
       if (editingOccurrence?.occurrenceKey === occ.occurrenceKey) {
         setEditingOccurrence(null);
       }
-      setWeekNotice(AR_STRINGS.weeklySchedule.occurrenceCancelledNotice);
       await refreshSchedule(false);
+      setWeekNotice(AR_STRINGS.weeklySchedule.occurrenceCancelledNotice);
+    } catch (error) {
+      setWeekError(toErrorMessage(error));
     }
   };
 
   const handleStartModifyOccurrence = (occ: ScheduledClassOccurrence) => {
+    if (editingOccurrence?.occurrenceKey === occ.occurrenceKey) {
+      setEditingOccurrence(null);
+      setOccErrors([]);
+      return;
+    }
     setEditingOccurrence(occ);
     setOccOverrideDate(occ.date);
     setOccLessonTitle(occ.lessonTitle);
@@ -345,36 +433,64 @@ export function WeeklyScheduleSection() {
     setOccNotes(occ.notes ?? '');
     setOccErrors([]);
     setWeekNotice(null);
+    setWeekError(null);
   };
 
   const handleSaveModifyOccurrence = async (event: FormEvent) => {
     event.preventDefault();
-    if (!editingOccurrence?.recurringClassId) return;
-    setOccErrors([]);
-    setWeekNotice(null);
-
-    const result = await upsertClassException({
-      type: 'modified',
-      recurringClassId: editingOccurrence.recurringClassId,
-      originalDate: editingOccurrence.originalDate,
-      overrideDate:
-        occOverrideDate && occOverrideDate !== editingOccurrence.originalDate
-          ? occOverrideDate
-          : undefined,
-      lessonTitle: occLessonTitle,
-      time: occTime || undefined,
-      clearTime: occTime.trim() === '',
-      notes: occNotes || undefined,
-    });
-
-    if (!result.ok) {
-      setOccErrors(result.errors);
+    if (!editingOccurrence?.recurringClassId) {
+      setOccErrors([AR_STRINGS.weeklySchedule.validation.recurringNotFound]);
       return;
     }
+    setOccErrors([]);
+    setWeekNotice(null);
+    setWeekError(null);
 
-    setEditingOccurrence(null);
-    setWeekNotice(AR_STRINGS.weeklySchedule.occurrenceModifiedNotice);
-    await refreshSchedule(false);
+    try {
+      const trimmedOverride = occOverrideDate.trim();
+      const result = await upsertClassException({
+        type: 'modified',
+        recurringClassId: editingOccurrence.recurringClassId,
+        originalDate: editingOccurrence.originalDate,
+        overrideDate:
+          trimmedOverride && trimmedOverride !== editingOccurrence.originalDate
+            ? trimmedOverride
+            : undefined,
+        lessonTitle: occLessonTitle,
+        time: occTime || undefined,
+        clearTime: occTime.trim() === '',
+        notes: occNotes || undefined,
+      });
+
+      if (!result.ok) {
+        setOccErrors(result.errors);
+        return;
+      }
+
+      const savedDate = result.data.overrideDate || result.data.originalDate;
+      const {anchorDate: nextAnchor, weekChanged} = resolveWeekAnchorForDate(
+        anchorDate,
+        savedDate,
+        weekStartDay,
+      );
+
+      await refreshSchedule(false);
+      if (weekChanged) {
+        setAnchorDate(nextAnchor);
+      }
+      setEditingOccurrence(null);
+      setWeekNotice(
+        AR_STRINGS.weeklySchedule.occurrenceModifiedWithDate(
+          formatArabicDate(savedDate),
+          savedDate,
+          weekChanged,
+        ),
+      );
+      setHighlightedDate(savedDate);
+      scrollToScheduleDay(savedDate);
+    } catch (error) {
+      setOccErrors([toErrorMessage(error)]);
+    }
   };
 
   const handleDeleteException = async (
@@ -382,10 +498,20 @@ export function WeeklyScheduleSection() {
     noticeText: string,
   ) => {
     setWeekNotice(null);
-    const result = await deleteClassException(exceptionId);
-    if (result.ok) {
-      setWeekNotice(noticeText);
+    setWeekError(null);
+    try {
+      const result = await deleteClassException(exceptionId);
+      if (!result.ok) {
+        setWeekError(
+          result.errors.join(' ') ||
+            AR_STRINGS.weeklySchedule.actionFailedGeneric,
+        );
+        return;
+      }
       await refreshSchedule(false);
+      setWeekNotice(noticeText);
+    } catch (error) {
+      setWeekError(toErrorMessage(error));
     }
   };
 
@@ -407,7 +533,7 @@ export function WeeklyScheduleSection() {
   return (
     <div className="space-y-6">
       {/* ترويسة الجدول وإعدادات التقويم المقروءة من القاعدة */}
-      <section className="rga-card p-6 space-y-3">
+      <section className="rga-card-featured p-6 space-y-3">
         <div className="flex items-start gap-3">
           <CalendarClock
             className="w-5 h-5 text-[var(--accent-brand)] shrink-0 mt-1"
@@ -534,7 +660,8 @@ export function WeeklyScheduleSection() {
                     value={recTime}
                     onChange={(e) => setRecTime(e.target.value)}
                     dir="ltr"
-                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
+                    lang="en"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums text-left [unicode-bidi:isolate]"
                   />
                 </div>
               </div>
@@ -797,24 +924,24 @@ export function WeeklyScheduleSection() {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="sm:col-span-2 space-y-2">
                   <label
                     htmlFor="oneoff-date"
                     className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.oneOffDateLabel}
                   </label>
-                  <input
+                  <DateOnlyInput
                     id="oneoff-date"
-                    type="date"
                     value={oneOffDate}
-                    onChange={(e) => setOneOffDate(e.target.value)}
-                    dir="ltr"
-                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
+                    onChange={setOneOffDate}
+                    disabled={subjects.length === 0}
+                    weekStartDay={weekStartDay}
+                    timeZone={timeZone}
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="sm:col-span-2 space-y-2">
                   <label
                     htmlFor="oneoff-time"
                     className="block text-xs font-medium text-[var(--text-secondary)]"
@@ -827,7 +954,8 @@ export function WeeklyScheduleSection() {
                     value={oneOffTime}
                     onChange={(e) => setOneOffTime(e.target.value)}
                     dir="ltr"
-                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
+                    lang="en"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums text-left [unicode-bidi:isolate]"
                   />
                 </div>
               </div>
@@ -959,123 +1087,53 @@ export function WeeklyScheduleSection() {
           </div>
 
           {weekNotice && (
-            <p className="text-xs sm:text-sm font-medium text-[var(--status-success)] inline-flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <p
+              role="status"
+              className="text-xs sm:text-sm font-medium text-[var(--status-success)] flex items-start gap-2"
+            >
+              <CheckCircle2
+                className="w-4 h-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <span>{weekNotice}</span>
             </p>
           )}
 
-          {editingOccurrence && (
-            <form
-              onSubmit={handleSaveModifyOccurrence}
-              className="rga-surface-muted border-[var(--accent-brand)] p-4 space-y-4"
+          {weekError && (
+            <div
+              role="alert"
+              className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs sm:text-sm text-[var(--status-danger)] flex flex-wrap items-center justify-between gap-3"
             >
-              <h4 className="text-lg text-[var(--accent-brand)]">
-                {AR_STRINGS.weeklySchedule.modifyOccurrenceTitle(
-                  editingOccurrence.lessonTitle,
-                  editingOccurrence.originalDate,
-                )}
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="occ-override-date"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    {AR_STRINGS.weeklySchedule.overrideDateLabel}
-                  </label>
-                  <input
-                    id="occ-override-date"
-                    type="date"
-                    value={occOverrideDate}
-                    onChange={(e) => setOccOverrideDate(e.target.value)}
-                    dir="ltr"
-                    className="rga-input w-full min-h-11 px-3 py-2 text-sm tabular-nums"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="occ-time"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    {AR_STRINGS.weeklySchedule.timeLabel}
-                  </label>
-                  <input
-                    id="occ-time"
-                    type="time"
-                    value={occTime}
-                    onChange={(e) => setOccTime(e.target.value)}
-                    dir="ltr"
-                    className="rga-input w-full min-h-11 px-3 py-2 text-sm tabular-nums"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="occ-title"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    {AR_STRINGS.weeklySchedule.lessonTitleLabel}
-                  </label>
-                  <input
-                    id="occ-title"
-                    type="text"
-                    value={occLessonTitle}
-                    onChange={(e) => setOccLessonTitle(e.target.value)}
-                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="occ-notes"
-                    className="block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    {AR_STRINGS.weeklySchedule.notesLabel}
-                  </label>
-                  <input
-                    id="occ-notes"
-                    type="text"
-                    value={occNotes}
-                    onChange={(e) => setOccNotes(e.target.value)}
-                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              {occErrors.length > 0 && (
-                <div
-                  role="alert"
-                  className="rga-surface-muted border-[var(--status-danger-border)] p-3 text-xs text-[var(--status-danger)] space-y-1"
-                >
-                  {occErrors.map((err) => (
-                    <p key={err} className="flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{err}</span>
-                    </p>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  className="rga-btn-primary min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
-                >
-                  {AR_STRINGS.weeklySchedule.saveOccurrenceEditButton}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingOccurrence(null)}
-                  className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
-                >
-                  {AR_STRINGS.common.cancel}
-                </button>
-              </div>
-            </form>
+              <p className="flex items-start gap-2 min-w-0">
+                <AlertCircle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{weekError}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setWeekError(null)}
+                className="rga-btn-secondary min-h-9 px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 rga-focus-ring"
+              >
+                {AR_STRINGS.alerts.dismissAlert}
+              </button>
+            </div>
           )}
 
           <div className="divide-y divide-[var(--border-subtle)]">
-            {weekSchedule.days.map((day) => (
-              <div key={day.date} className="py-4 first:pt-0 last:pb-0 space-y-3">
+            {weekSchedule.days.map((day) => {
+              const isHighlighted = highlightedDate === day.date;
+              return (
+              <div
+                key={day.date}
+                data-schedule-date={day.date}
+                className={`py-4 first:pt-0 last:pb-0 space-y-3 ${
+                  isHighlighted
+                    ? 'bg-[var(--bg-surface-muted)] rounded-2xl px-3 border-s-4 border-[var(--accent-brand)] my-2 first:pt-4 last:pb-4'
+                    : ''
+                }`}
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h4 className="text-lg text-[var(--text-primary)]">
                     {day.dayMeta.name} · {formatArabicShortDate(day.date)}
@@ -1103,16 +1161,22 @@ export function WeeklyScheduleSection() {
                         AR_STRINGS.weeklySchedule.sourceLabels[occ.source];
                       const isNonExistentDst = occ.dstStatus === 'non_existent';
                       const isRepeatedDst = occ.dstStatus === 'repeated';
+                      const isEditing =
+                        editingOccurrence?.occurrenceKey === occ.occurrenceKey;
+                      const editFormId = `edit-occurrence-${occ.occurrenceKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 
                       return (
                         <li
                           key={occ.occurrenceKey}
-                          className={`rga-surface-muted p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-                            isNonExistentDst
-                              ? 'border-dashed border-[var(--status-warning-border)]'
-                              : ''
+                          className={`rga-surface-muted p-4 space-y-4 ${
+                            isEditing
+                              ? 'border-[var(--accent-brand)]'
+                              : isNonExistentDst
+                                ? 'border-dashed border-[var(--status-warning-border)]'
+                                : ''
                           }`}
                         >
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                           <div className="min-w-0 space-y-1.5">
                             <p
                               className={`text-sm font-semibold ${
@@ -1178,15 +1242,22 @@ export function WeeklyScheduleSection() {
                               <>
                                 <button
                                   type="button"
+                                  aria-expanded={isEditing}
+                                  aria-controls={editFormId}
                                   onClick={() =>
                                     handleStartModifyOccurrence(occ)
                                   }
-                                  className="rga-btn-secondary min-h-10 px-3 py-1.5 text-xs font-medium whitespace-nowrap rga-focus-ring"
+                                  className={`min-h-10 px-3 py-1.5 rounded-2xl border text-xs font-medium whitespace-nowrap transition-colors rga-focus-ring ${
+                                    isEditing
+                                      ? 'bg-[var(--bg-active-soft)] border-[var(--accent-brand)] text-[var(--accent-brand)]'
+                                      : 'border-[var(--border-subtle)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)]'
+                                  }`}
                                 >
-                                  {
-                                    AR_STRINGS.weeklySchedule
-                                      .editOccurrenceAction
-                                  }
+                                  {isEditing
+                                    ? AR_STRINGS.weeklySchedule
+                                        .closeEditOccurrenceAction
+                                    : AR_STRINGS.weeklySchedule
+                                        .editOccurrenceAction}
                                 </button>
                                 <button
                                   type="button"
@@ -1247,6 +1318,138 @@ export function WeeklyScheduleSection() {
                               </button>
                             )}
                           </div>
+                          </div>
+
+                          {isEditing && editingOccurrence && (
+                            <form
+                              id={editFormId}
+                              ref={inlineEditFormRef}
+                              onSubmit={handleSaveModifyOccurrence}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Escape') {
+                                  setEditingOccurrence(null);
+                                  setOccErrors([]);
+                                }
+                              }}
+                              className="rga-card-featured p-4 space-y-4"
+                            >
+                              <h5 className="font-heading text-lg text-[var(--accent-brand)]">
+                                {AR_STRINGS.weeklySchedule.modifyOccurrenceTitle(
+                                  editingOccurrence.lessonTitle,
+                                  editingOccurrence.originalDate,
+                                )}
+                              </h5>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="sm:col-span-2 space-y-1.5">
+                                  <label
+                                    htmlFor="occ-override-date"
+                                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                                  >
+                                    {AR_STRINGS.weeklySchedule.overrideDateLabel}
+                                  </label>
+                                  <DateOnlyInput
+                                    id="occ-override-date"
+                                    inputRef={occOverrideDateInputRef}
+                                    value={occOverrideDate}
+                                    onChange={setOccOverrideDate}
+                                    weekStartDay={weekStartDay}
+                                    timeZone={timeZone}
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <label
+                                    htmlFor="occ-time"
+                                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                                  >
+                                    {AR_STRINGS.weeklySchedule.timeLabel}
+                                  </label>
+                                  <input
+                                    id="occ-time"
+                                    type="time"
+                                    value={occTime}
+                                    onChange={(e) => setOccTime(e.target.value)}
+                                    dir="ltr"
+                                    lang="en"
+                                    className="rga-input w-full min-h-11 px-3 py-2 text-sm tabular-nums text-left [unicode-bidi:isolate]"
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <label
+                                    htmlFor="occ-title"
+                                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                                  >
+                                    {AR_STRINGS.weeklySchedule.lessonTitleLabel}
+                                  </label>
+                                  <input
+                                    id="occ-title"
+                                    type="text"
+                                    value={occLessonTitle}
+                                    onChange={(e) =>
+                                      setOccLessonTitle(e.target.value)
+                                    }
+                                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
+                                  />
+                                </div>
+                                <div className="sm:col-span-2 space-y-1.5">
+                                  <label
+                                    htmlFor="occ-notes"
+                                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                                  >
+                                    {AR_STRINGS.weeklySchedule.notesLabel}
+                                  </label>
+                                  <input
+                                    id="occ-notes"
+                                    type="text"
+                                    value={occNotes}
+                                    onChange={(e) => setOccNotes(e.target.value)}
+                                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
+                                  />
+                                </div>
+                              </div>
+
+                              {occErrors.length > 0 && (
+                                <div
+                                  role="alert"
+                                  className="rga-surface-muted border-[var(--status-danger-border)] p-3 text-xs text-[var(--status-danger)] space-y-1"
+                                >
+                                  {occErrors.map((err) => (
+                                    <p
+                                      key={err}
+                                      className="flex items-start gap-2"
+                                    >
+                                      <AlertCircle
+                                        className="w-4 h-4 shrink-0 mt-0.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{err}</span>
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="submit"
+                                  className="rga-btn-primary min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
+                                >
+                                  {
+                                    AR_STRINGS.weeklySchedule
+                                      .saveOccurrenceEditButton
+                                  }
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingOccurrence(null);
+                                    setOccErrors([]);
+                                  }}
+                                  className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
+                                >
+                                  {AR_STRINGS.common.cancel}
+                                </button>
+                              </div>
+                            </form>
+                          )}
                         </li>
                       );
                     })}
@@ -1291,7 +1494,8 @@ export function WeeklyScheduleSection() {
                   </ul>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>

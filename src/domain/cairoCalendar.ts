@@ -166,6 +166,19 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+/**
+ * يحوّل الأرقام العربية الهندية والفارسية (٠-٩ / ۰-۹) والشرطة المائلة (/) إلى أرقام ASCII و(-)
+ * مع الإبقاء على الأرقام والشرطات فقط بحد أقصى 10 خانات (YYYY-MM-DD).
+ */
+export function normalizeDateInputDigits(raw: string): string {
+  const mapped = raw
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[/\\.\u2010-\u2015]/g, '-')
+    .replace(/[^0-9-]/g, '');
+  return mapped.slice(0, 10);
+}
+
 export function isValidDateOnly(value: string): value is DateOnlyString {
   const match = DATE_ONLY_REGEX.exec(value);
   if (!match) {

@@ -88,6 +88,26 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
         .modifyOccurrenceTitle('فيزياء', '2026-12-15')
         .trim().length,
     ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .oneOffAddedWithDate('مراجعة', 'الخميس 17 ديسمبر 2026', '2026-12-17', false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .oneOffAddedWithDate('مراجعة', 'الخميس 17 ديسمبر 2026', '2026-12-17', true)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .occurrenceModifiedWithDate('الأحد 13 ديسمبر 2026', '2026-12-13', false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.weeklySchedule
+        .occurrenceModifiedWithDate('الأحد 20 ديسمبر 2026', '2026-12-20', true)
+        .trim().length,
+    ).toBeGreaterThan(0);
     expect(AR_STRINGS.settings.themeDarkOption.trim().length).toBeGreaterThan(0);
     expect(AR_STRINGS.settings.themeLightOption.trim().length).toBeGreaterThan(0);
   });

@@ -450,7 +450,7 @@ export function generateWeekSchedule({
 
       if (exception?.type === 'modified') {
         handledModifiedExceptionIds.add(exception.id);
-        const effectiveDate = exception.overrideDate ?? date;
+        const effectiveDate = exception.overrideDate || date;
         if (!weekDaySet.has(effectiveDate)) {
           // نُقل الموعد إلى أسبوع آخر، فلا يظهر في هذا الأسبوع
           continue;
@@ -528,7 +528,7 @@ export function generateWeekSchedule({
     if (ex.type !== 'added' || !ex.subjectId || !ex.lessonTitle) {
       continue;
     }
-    const effectiveDate = ex.overrideDate ?? ex.originalDate;
+    const effectiveDate = ex.overrideDate || ex.originalDate;
     if (!weekDaySet.has(effectiveDate)) {
       continue;
     }
@@ -575,4 +575,21 @@ export function shiftScheduleWeekAnchor(
   deltaWeeks: number,
 ): DateOnlyString {
   return addDays(anchorDate, deltaWeeks * 7);
+}
+
+/**
+ * يحدد التاريخ المرجعي (anchorDate) للعرض الأسبوعي بعد إضافة أو نقل موعد إلى targetDate:
+ * - إذا كان targetDate يقع بالفعل ضمن الأسبوع المعروض حاليًا، يبقى نفس anchorDate.
+ * - إذا كان في أسبوع آخر، يُعيد targetDate مع weekChanged: true لينتقل العرض فورًا لأسبوع الموعد.
+ */
+export function resolveWeekAnchorForDate(
+  currentAnchor: DateOnlyString,
+  targetDate: DateOnlyString,
+  weekStartDay: StandardWeekdayIndex = DEFAULT_WEEK_START_DAY,
+): {anchorDate: DateOnlyString; weekChanged: boolean} {
+  const currentWeek = getWeekRange(currentAnchor, weekStartDay);
+  if (currentWeek.days.includes(targetDate)) {
+    return {anchorDate: currentAnchor, weekChanged: false};
+  }
+  return {anchorDate: targetDate, weekChanged: true};
 }

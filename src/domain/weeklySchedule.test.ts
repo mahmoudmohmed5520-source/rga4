@@ -437,4 +437,27 @@ describe('منطق جدول الدروس الأسبوعي المتكرر وال�
       utcStartIso: '2026-10-29T20:30:00.000Z',
     });
   });
+
+  it('يتجاهل overrideDate الفارغة ("") في الدرس الاستثنائي ويعرضه على originalDate الصحيح (2026-12-17)', () => {
+    const week = generateWeekSchedule({
+      anchorDate: '2026-12-16',
+      recurringClasses: [],
+      exceptions: [
+        {
+          id: 'exc-empty-override',
+          type: 'added',
+          originalDate: '2026-12-17',
+          overrideDate: '' as unknown as ClassExceptionRecord['overrideDate'],
+          subjectId: 'sub-phys',
+          lessonTitle: 'درس الخميس الاستثنائي',
+          createdAt: '2026-12-16T10:00:00Z',
+        },
+      ],
+      weekStartDay: 6,
+      timeZone: 'Africa/Cairo',
+    });
+    const thursday = week.days.find((d) => d.date === '2026-12-17');
+    expect(thursday?.occurrences).toHaveLength(1);
+    expect(thursday?.occurrences[0].lessonTitle).toBe('درس الخميس الاستثنائي');
+  });
 });

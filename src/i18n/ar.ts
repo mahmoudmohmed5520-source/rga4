@@ -22,6 +22,16 @@ export const AR_STRINGS = {
     notSpecified: 'غير محدد',
     minutesUnit: 'دقيقة',
     hoursUnit: 'ساعة',
+    clear: 'مسح',
+    today: 'اليوم',
+  },
+  dateInput: {
+    formatHint: 'الصيغة: سنة-شهر-يوم (مثال: 2026-12-17)',
+    invalidFormatHint: 'صيغة التاريخ غير صالحة — اكتب YYYY-MM-DD (مثال: 2026-12-17).',
+    openCalendarAria: 'فتح التقويم لاختيار التاريخ',
+    prevMonthAria: 'الشهر السابق',
+    nextMonthAria: 'الشهر التالي',
+    calendarDialogAria: 'اختيار تاريخ من التقويم',
   },
   weekdays: {
     full: {
@@ -133,7 +143,7 @@ export const AR_STRINGS = {
   settings: {
     appearanceHeading: 'المظهر العام والألوان',
     appearanceSubtitle:
-      'الوضع الغامق (الخمري والذهبي) هو المظهر الافتراضي الهادئ، ويمكنك التبديل إلى الوضع الفاتح في أي وقت مع حفظ اختيارك محليًا.',
+      'الوضع الداكن الفحمي الهادئ مع لمسات الخمري والذهبي هو المظهر الافتراضي، ويمكنك التبديل إلى الوضع الفاتح في أي وقت مع حفظ اختيارك محليًا.',
     themeLabel: 'اختر مظهر الواجهة',
     themeDarkOption: 'الوضع الغامق (الافتراضي)',
     themeLightOption: 'الوضع الفاتح',
@@ -361,6 +371,15 @@ export const AR_STRINGS = {
     addOneOffButton: 'إضافة درس استثنائي',
     oneOffDateLabel: 'تاريخ اليوم (YYYY-MM-DD)',
     oneOffAddedNotice: 'تمت إضافة الدرس الاستثنائي لهذا اليوم فقط دون تكرار أسبوعي.',
+    oneOffAddedWithDate: (
+      lessonTitle: string,
+      arabicDate: string,
+      isoDate: string,
+      weekChanged: boolean,
+    ) =>
+      weekChanged
+        ? `تمت إضافة «${lessonTitle}» ليوم ${arabicDate} (${isoDate}) دون تكرار، وانتقل العرض إلى أسبوعه.`
+        : `تمت إضافة «${lessonTitle}» ليوم ${arabicDate} (${isoDate}) دون تكرار أسبوعي.`,
     dayEmptyLabel: 'لا توجد حصص مجدولة في هذا اليوم.',
     fullDayLabel: 'يوم كامل (بدون ساعة محددة)',
     sourceLabels: {
@@ -369,15 +388,26 @@ export const AR_STRINGS = {
       added: 'استثنائي',
     },
     editOccurrenceAction: 'تعديل هذا الموعد فقط',
+    closeEditOccurrenceAction: 'إغلاق التعديل',
     cancelOccurrenceAction: 'إلغاء هذا الموعد فقط',
     restoreOccurrenceAction: 'استعادة الموعد',
     deleteAddedOccurrenceAction: 'حذف الدرس الاستثنائي',
     occurrenceModifiedNotice:
       'تم حفظ تعديل هذا الموعد فقط ولن يتأثر موعد الأسبوع القادم.',
+    occurrenceModifiedWithDate: (
+      arabicDate: string,
+      isoDate: string,
+      weekChanged: boolean,
+    ) =>
+      weekChanged
+        ? `تم حفظ تعديل هذا الموعد ليوم ${arabicDate} (${isoDate}) دون التأثير على الأسبوع القادم، وانتقل العرض إلى أسبوعه.`
+        : `تم حفظ تعديل هذا الموعد ليوم ${arabicDate} (${isoDate}) دون التأثير على الأسبوع القادم.`,
     occurrenceCancelledNotice:
       'تم إلغاء هذا الموعد فقط ولن تتأثر الأسابيع القادمة.',
     occurrenceRestoredNotice: 'تمت استعادة الموعد إلى حالته المتكررة.',
     occurrenceDeletedNotice: 'تم حذف الدرس الاستثنائي.',
+    actionFailedGeneric:
+      'تعذّر إتمام الإجراء في قاعدة البيانات المحلية. حاول مرة أخرى.',
     modifyOccurrenceTitle: (lessonTitle: string, originalDate: string) =>
       `تعديل موعد "${lessonTitle}" (${originalDate}) لهذا الأسبوع فقط`,
     overrideDateLabel: 'التاريخ البديل للموعد (YYYY-MM-DD)',

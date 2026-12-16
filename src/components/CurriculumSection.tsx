@@ -14,6 +14,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
+import {DateOnlyInput} from '@/src/components/DateOnlyInput';
 import {
   createLesson,
   createSubject,
@@ -486,7 +487,7 @@ export function CurriculumSection() {
       {/* 1. الملف الدراسي والأهداف */}
       <section
         aria-labelledby="student-profile-heading"
-        className="rga-card p-6 space-y-6"
+        className="rga-card-featured p-6 space-y-6"
       >
         <div className="flex items-start gap-3">
           <GraduationCap
@@ -1309,19 +1310,16 @@ export function CurriculumSection() {
                       >
                         {AR_STRINGS.curriculum.lessonTargetDateLabel}
                       </label>
-                      <input
+                      <DateOnlyInput
                         id="lesson-target-date"
-                        type="date"
                         value={lessonTargetDate}
-                        onChange={(e) => {
-                          const nextDate = e.target.value;
+                        allowClear
+                        onChange={(nextDate) => {
                           setLessonTargetDate(nextDate);
-                          if (!nextDate) {
+                          if (!nextDate.trim()) {
                             setLessonTargetTime('');
                           }
                         }}
-                        dir="ltr"
-                        className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                       />
                     </div>
 
@@ -1336,10 +1334,11 @@ export function CurriculumSection() {
                         id="lesson-target-time"
                         type="time"
                         value={lessonTargetTime}
-                        disabled={!lessonTargetDate}
+                        disabled={!lessonTargetDate.trim()}
                         onChange={(e) => setLessonTargetTime(e.target.value)}
                         dir="ltr"
-                        className="rga-input w-full min-h-11 px-4 py-2 disabled:opacity-45 text-sm tabular-nums"
+                        lang="en"
+                        className="rga-input w-full min-h-11 px-4 py-2 disabled:opacity-45 text-sm tabular-nums text-left [unicode-bidi:isolate]"
                       />
                     </div>
                   </div>

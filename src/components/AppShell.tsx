@@ -82,9 +82,13 @@ export function AppShell({
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="font-heading text-2xl text-[var(--accent-brand)] whitespace-nowrap shrink-0 rounded-2xl px-2 py-1 rga-focus-ring"
+            className="inline-flex items-center gap-2.5 font-heading text-2xl text-[var(--accent-brand)] whitespace-nowrap shrink-0 rounded-2xl px-2 py-1 rga-focus-ring"
           >
-            {AR_STRINGS.app.name}
+            <span
+              className="w-1.5 h-6 rounded-full bg-[var(--brand-burgundy)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>{AR_STRINGS.app.name}</span>
           </button>
         </div>
 
@@ -101,7 +105,7 @@ export function AppShell({
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full min-h-11 px-4 py-2 rounded-2xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap rga-focus-ring ${
                   isActive
-                    ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                    ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-strong)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent'
                 }`}
               >
@@ -157,8 +161,12 @@ export function AppShell({
               className="relative z-10 w-72 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-l border-[var(--border-subtle)] flex flex-col"
             >
               <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
-                <span className="font-heading text-xl text-[var(--accent-brand)] whitespace-nowrap">
-                  {AR_STRINGS.app.name}
+                <span className="inline-flex items-center gap-2 font-heading text-xl text-[var(--accent-brand)] whitespace-nowrap">
+                  <span
+                    className="w-1.5 h-5 rounded-full bg-[var(--brand-burgundy)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{AR_STRINGS.app.name}</span>
                 </span>
                 <button
                   type="button"
@@ -183,7 +191,7 @@ export function AppShell({
                       aria-current={isActive ? 'page' : undefined}
                       className={`w-full min-h-11 px-4 py-2 rounded-2xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap rga-focus-ring ${
                         isActive
-                          ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                          ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-strong)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent'
                       }`}
                     >
