@@ -1,4 +1,5 @@
 import {
+  APP_SETTING_KEYS,
   db,
   ensureDefaultAppSettings,
   readCalendarSettingsFromDatabase,
@@ -19,8 +20,12 @@ import {
   DEFAULT_TIME_ZONE,
   DEFAULT_WEEK_START_DAY,
   getCairoTodayDateOnly,
+  isValidDateOnly,
+  type DateOnlyString,
   type StandardWeekdayIndex,
+  type TimeOnlyString,
 } from '@/src/domain/cairoCalendar';
+import {type RescheduleMove} from '@/src/domain/reschedule';
 import {
   isValidTaskStatus,
   validatePostCompletionInput,
@@ -50,6 +55,7 @@ export interface TasksSnapshot {
   timeZone: string;
   weekStartDay: StandardWeekdayIndex;
   calendarSettingsFromDb: StoredCalendarSettingsReadout;
+  rescheduleDismissedDate: DateOnlyString | null;
 }
 
 export async function loadTasksSnapshot(
@@ -58,19 +64,33 @@ export async function loadTasksSnapshot(
   await database.open();
   await ensureDefaultAppSettings(database);
 
-  const [profile, subjects, lessons, tasks, rawLogs, calendarSettingsFromDb] =
-    await Promise.all([
-      database.studentProfile.get('default'),
-      database.subjects.orderBy('createdAt').toArray(),
-      database.lessons.toArray(),
-      database.tasks.toArray(),
-      database.performanceLogs.toArray(),
-      readCalendarSettingsFromDatabase(database),
-    ]);
+  const [
+    profile,
+    subjects,
+    lessons,
+    tasks,
+    rawLogs,
+    calendarSettingsFromDb,
+    dismissedSetting,
+  ] = await Promise.all([
+    database.studentProfile.get('default'),
+    database.subjects.orderBy('createdAt').toArray(),
+    database.lessons.toArray(),
+    database.tasks.toArray(),
+    database.performanceLogs.toArray(),
+    readCalendarSettingsFromDatabase(database),
+    database.appSettings.get(APP_SETTING_KEYS.rescheduleDismissedDate),
+  ]);
 
   const performanceLogs = rawLogs.sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+
+  const rawDismissed = dismissedSetting?.value;
+  const rescheduleDismissedDate =
+    typeof rawDismissed === 'string' && isValidDateOnly(rawDismissed)
+      ? rawDismissed
+      : null;
 
   return {
     profile: profile ?? null,
@@ -82,6 +102,7 @@ export async function loadTasksSnapshot(
     weekStartDay:
       calendarSettingsFromDb.weekStartDay ?? DEFAULT_WEEK_START_DAY,
     calendarSettingsFromDb,
+    rescheduleDismissedDate,
   };
 }
 
@@ -324,4 +345,188 @@ export async function deleteTask(
   }
   await database.tasks.delete(taskId);
   return {ok: true, data: {taskId}};
+}
+
+export interface RescheduleUndoEntry {
+  taskId: string;
+  title: string;
+  previousDueDate?: DateOnlyString;
+  previousDueTime?: TimeOnlyString;
+}
+
+export interface AppliedRescheduleSnapshot {
+  appliedCount: number;
+  skippedCount: number;
+  previousEntries: RescheduleUndoEntry[];
+  appliedAt: string;
+}
+
+export type ApplyRescheduleResult = StoreActionResult<AppliedRescheduleSnapshot>;
+
+export interface UndoRescheduleData {
+  restoredCount: number;
+  skippedCount: number;
+}
+
+export type UndoRescheduleResult = StoreActionResult<UndoRescheduleData>;
+
+/**
+ * يطبّق خطة إعادة الجدولة المعتمدة من الطالب داخل معاملة Dexie واحدة:
+ * - يحدّث dueDate إلى التاريخ الجديد (YYYY-MM-DD) ويمسح dueTime القديمة.
+ * - لا يغيّر deferCount أو status إطلاقًا (قرار المالك).
+ * - يتخطى الامتحانات والمهام المكتملة أو المحذوفة بأمان.
+ */
+export async function applyReschedulePlan(
+  moves: readonly Pick<RescheduleMove, 'taskId' | 'toDate'>[],
+  database: Rga3Database = db,
+  now: Date = new Date(),
+): Promise<ApplyRescheduleResult> {
+  for (const move of moves) {
+    if (!isValidDateOnly(move.toDate)) {
+      return {
+        ok: false,
+        errors: [AR_STRINGS.tasks.validation.invalidDueDate],
+      };
+    }
+  }
+
+  await database.open();
+  const timestamp = now.toISOString();
+
+  return database.transaction('rw', database.tasks, async () => {
+    const previousEntries: RescheduleUndoEntry[] = [];
+    let appliedCount = 0;
+    let skippedCount = 0;
+
+    for (const move of moves) {
+      const current = await database.tasks.get(move.taskId);
+      if (
+        !current ||
+        current.status === 'completed' ||
+        current.type === 'exam'
+      ) {
+        skippedCount += 1;
+        continue;
+      }
+
+      previousEntries.push({
+        taskId: current.id,
+        title: current.title,
+        previousDueDate: current.dueDate,
+        previousDueTime: current.dueTime,
+      });
+
+      const updated: TaskRecord = {
+        ...current,
+        dueDate: move.toDate,
+        dueTime: undefined,
+        updatedAt: timestamp,
+      };
+      await database.tasks.put(updated);
+      appliedCount += 1;
+    }
+
+    return {
+      ok: true,
+      data: {
+        appliedCount,
+        skippedCount,
+        previousEntries,
+        appliedAt: timestamp,
+      },
+    };
+  });
+}
+
+/**
+ * يتراجع عن آخر إعادة جدولة مطبّقة في الجلسة الحالية ويعيد التواريخ والأوقات الأصلية
+ * داخل معاملة Dexie واحدة دون تغيير deferCount أو status، مع تخطي المحذوف أو المكتمل أو الامتحان.
+ */
+export async function undoReschedulePlan(
+  entries: readonly RescheduleUndoEntry[],
+  database: Rga3Database = db,
+  now: Date = new Date(),
+): Promise<UndoRescheduleResult> {
+  for (const entry of entries) {
+    if (
+      entry.previousDueDate !== undefined &&
+      !isValidDateOnly(entry.previousDueDate)
+    ) {
+      return {
+        ok: false,
+        errors: [AR_STRINGS.tasks.validation.invalidDueDate],
+      };
+    }
+  }
+
+  await database.open();
+  const timestamp = now.toISOString();
+
+  return database.transaction('rw', database.tasks, async () => {
+    let restoredCount = 0;
+    let skippedCount = 0;
+
+    for (const entry of entries) {
+      const current = await database.tasks.get(entry.taskId);
+      if (
+        !current ||
+        current.status === 'completed' ||
+        current.type === 'exam'
+      ) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const updated: TaskRecord = {
+        ...current,
+        dueDate: entry.previousDueDate,
+        dueTime: entry.previousDueTime,
+        updatedAt: timestamp,
+      };
+      await database.tasks.put(updated);
+      restoredCount += 1;
+    }
+
+    return {
+      ok: true,
+      data: {
+        restoredCount,
+        skippedCount,
+      },
+    };
+  });
+}
+
+/**
+ * يحفظ تاريخ إغلاق/رفض بطاقة إعادة الجدولة في جدول appSettings لعدم إظهارها مجددًا اليوم.
+ */
+export async function dismissRescheduleForDate(
+  date: DateOnlyString,
+  database: Rga3Database = db,
+  now: Date = new Date(),
+): Promise<StoreActionResult<{date: DateOnlyString}>> {
+  if (!isValidDateOnly(date)) {
+    return {
+      ok: false,
+      errors: [AR_STRINGS.tasks.validation.invalidDueDate],
+    };
+  }
+  await database.open();
+  await database.appSettings.put({
+    key: APP_SETTING_KEYS.rescheduleDismissedDate,
+    value: date,
+    updatedAt: now.toISOString(),
+  });
+  return {ok: true, data: {date}};
+}
+
+/**
+ * يمسح تاريخ إغلاق بطاقة إعادة الجدولة من appSettings عند طلب إعادة فتحها اليوم.
+ */
+export async function clearRescheduleDismissal(
+  database: Rga3Database = db,
+): Promise<StoreActionResult<{cleared: true}>> {
+  await database.open();
+  await database.appSettings.delete(APP_SETTING_KEYS.rescheduleDismissedDate);
+  return {ok: true, data: {cleared: true}};
 }

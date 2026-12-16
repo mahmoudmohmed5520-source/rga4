@@ -286,5 +286,69 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
     expect(
       AR_STRINGS.tasks.notices.updatedUndated('تلخيص', true).trim().length,
     ).toBeGreaterThan(0);
+
+    // نصوص ودوال المهمة 8ب (إعادة الجدولة والتراجع)
+    const rescheduleFormatters = [
+      AR_STRINGS.reschedule.counts.tasks(1),
+      AR_STRINGS.reschedule.counts.tasks(2),
+      AR_STRINGS.reschedule.counts.tasks(5),
+      AR_STRINGS.reschedule.counts.tasks(12),
+      AR_STRINGS.reschedule.counts.overdueTasks(1),
+      AR_STRINGS.reschedule.counts.overdueTasks(2),
+      AR_STRINGS.reschedule.counts.overdueTasks(3),
+      AR_STRINGS.reschedule.counts.overdueTasks(11),
+      AR_STRINGS.reschedule.counts.overdueExams(1),
+      AR_STRINGS.reschedule.counts.overdueExams(2),
+      AR_STRINGS.reschedule.counts.overdueExams(4),
+      AR_STRINGS.reschedule.counts.overdueExams(12),
+      AR_STRINGS.reschedule.counts.days(1),
+      AR_STRINGS.reschedule.counts.days(2),
+      AR_STRINGS.reschedule.counts.days(5),
+      AR_STRINGS.reschedule.counts.days(14),
+      AR_STRINGS.reschedule.counts.minutes(30),
+      AR_STRINGS.reschedule.quickSummaryLine('واجب الفيزياء', 'الاثنين 14 ديسمبر', 'اليوم'),
+      AR_STRINGS.reschedule.explanation.problemMovableOnly('مهمة واحدة متأخرة'),
+      AR_STRINGS.reschedule.explanation.problemWithExams('مهمتان متأخرتان', 'امتحان واحد متأخر'),
+      AR_STRINGS.reschedule.explanation.problemExamsOnly('امتحان واحد متأخر'),
+      AR_STRINGS.reschedule.explanation.proposedChange('مهمتان', 'اليوم (مهمتان)'),
+      AR_STRINGS.reschedule.explanation.proposedChangeDayItem('اليوم', 2),
+      AR_STRINGS.reschedule.explanation.reason({
+        dailyTargetMinutes: 120,
+        usedDefaultDailyTarget: true,
+        sameSubjectCap: 2,
+        hasUrgentExamConflict: true,
+        avoidedExamDaysCount: 1,
+        relaxedSameSubjectCap: false,
+      }),
+      AR_STRINGS.reschedule.explanation.reason({
+        dailyTargetMinutes: 90,
+        usedDefaultDailyTarget: false,
+        sameSubjectCap: 2,
+        hasUrgentExamConflict: false,
+        avoidedExamDaysCount: 0,
+        relaxedSameSubjectCap: true,
+      }),
+      AR_STRINGS.reschedule.explanation.affectedTasksList('«مهمة 1»'),
+      AR_STRINGS.reschedule.explanation.affectedTasksWithExams('«مهمة 1»', '«امتحان»'),
+      AR_STRINGS.reschedule.explanation.weeklyImpactWithinWeek('الجمعة 18 ديسمبر'),
+      AR_STRINGS.reschedule.explanation.weeklyImpactOverflows('مهمة واحدة', 'السبت 19 ديسمبر'),
+      AR_STRINGS.reschedule.badges.clearedTime('16:30'),
+      AR_STRINGS.reschedule.badges.defaultDuration(30),
+      AR_STRINGS.reschedule.badges.estimatedDuration(45),
+      AR_STRINGS.reschedule.overdueExams.dueDateLabel('الأحد 13 ديسمبر 2026', '2026-12-13'),
+      AR_STRINGS.reschedule.undoBanner.heading(1),
+      AR_STRINGS.reschedule.undoBanner.heading(2),
+      AR_STRINGS.reschedule.undoBanner.heading(3),
+      AR_STRINGS.reschedule.undoBanner.skippedNote(1),
+      AR_STRINGS.reschedule.undoBanner.skippedNote(2),
+      AR_STRINGS.reschedule.notices.applied(1),
+      AR_STRINGS.reschedule.notices.applied(3),
+      AR_STRINGS.reschedule.notices.undone(1),
+      AR_STRINGS.reschedule.notices.undone(2),
+      AR_STRINGS.reschedule.notices.undoneWithSkipped(2, 1),
+    ];
+    for (const text of rescheduleFormatters) {
+      expect(text.trim().length).toBeGreaterThan(0);
+    }
   });
 });

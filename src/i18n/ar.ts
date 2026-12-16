@@ -804,4 +804,186 @@ export const AR_STRINGS = {
       defaultHighest: 'لأنها الأعلى أولوية بين مهامك الحالية.',
     },
   },
+  reschedule: {
+    cardHeading: 'اقتراح إعادة جدولة المهام المتأخرة',
+    examsOnlyHeading: 'تنبيه: امتحان متأخر يحتاج قرارك',
+    quickSubtitle:
+      'تأخير بسيط يمكن ترتيبه بخطوة واحدة — لن يُحفظ أي تعديل إلا بعد موافقتك، ولن يزيد عدّاد التأجيل.',
+    fullSubtitle:
+      'لا داعي للقلق — أعدّ التطبيق خطة مقترحة هادئة لتوزيع المهام المتأخرة دون إلغاء خطتك ودون زيادة عدّاد التأجيل.',
+    examsOnlySubtitle:
+      'الامتحانات المتأخرة لا تُنقل تلقائيًا؛ يمكنك إتمام الامتحان أو تعديل تاريخه يدويًا من القائمة.',
+    modeLabels: {
+      quick: 'موافقة سريعة',
+      full: 'مراجعة كاملة',
+      examsOnly: 'تنبيه امتحان متأخر',
+    },
+    counts: {
+      tasks: (count: number) =>
+        count === 1
+          ? 'مهمة واحدة'
+          : count === 2
+            ? 'مهمتان'
+            : count <= 10
+              ? `${count} مهام`
+              : `${count} مهمة`,
+      overdueTasks: (count: number) =>
+        count === 1
+          ? 'مهمة واحدة متأخرة'
+          : count === 2
+            ? 'مهمتان متأخرتان'
+            : count <= 10
+              ? `${count} مهام متأخرة`
+              : `${count} مهمة متأخرة`,
+      overdueExams: (count: number) =>
+        count === 1
+          ? 'امتحان واحد متأخر'
+          : count === 2
+            ? 'امتحانان متأخران'
+            : count <= 10
+              ? `${count} امتحانات متأخرة`
+              : `${count} امتحانًا متأخرًا`,
+      days: (count: number) =>
+        count === 1
+          ? 'يوم واحد'
+          : count === 2
+            ? 'يومان'
+            : count <= 10
+              ? `${count} أيام`
+              : `${count} يومًا`,
+      minutes: (count: number) => `${count} دقيقة`,
+    },
+    quickSummaryLine: (
+      taskTitle: string,
+      fromLabel: string,
+      toLabel: string,
+    ) => `نقل «${taskTitle}» من ${fromLabel} إلى ${toLabel}.`,
+    explanationHeading: 'توضيح الخطة المقترحة',
+    explanationLabels: {
+      problem: 'المشكلة',
+      proposedChange: 'التعديل المقترح',
+      reason: 'السبب',
+      affectedTasks: 'المهام المتأثرة',
+      weeklyImpact: 'أثر التعديل على الأسبوع',
+    },
+    explanation: {
+      problemMovableOnly: (overdueTasksPhrase: string) =>
+        `توجد ${overdueTasksPhrase} عن موعدها الأصلي قبل اليوم.`,
+      problemWithExams: (
+        overdueTasksPhrase: string,
+        overdueExamsPhrase: string,
+      ) =>
+        `توجد ${overdueTasksPhrase} عن موعدها، بالإضافة إلى ${overdueExamsPhrase} (لا يُنقل الامتحان تلقائيًا).`,
+      problemExamsOnly: (overdueExamsPhrase: string) =>
+        `يوجد ${overdueExamsPhrase} مرّ موعده دون إتمام.`,
+      proposedChange: (tasksPhrase: string, daySummaries: string) =>
+        `توزيع ${tasksPhrase} كالتالي: ${daySummaries}.`,
+      proposedChangeDayItem: (dayLabel: string, count: number) =>
+        `${dayLabel} (${count === 1 ? 'مهمة واحدة' : count === 2 ? 'مهمتان' : count <= 10 ? `${count} مهام` : `${count} مهمة`})`,
+      proposedChangeExamsOnly:
+        'لا توجد مهام عادية لنقلها؛ تبقى مواعيد الامتحانات المتأخرة كما هي لتعدلها أو تتمها يدويًا.',
+      reason: (options: {
+        dailyTargetMinutes: number;
+        usedDefaultDailyTarget: boolean;
+        sameSubjectCap: number;
+        hasUrgentExamConflict: boolean;
+        avoidedExamDaysCount: number;
+        relaxedSameSubjectCap: boolean;
+      }) => {
+        const targetPart = options.usedDefaultDailyTarget
+          ? `بناءً على الأولويات والسعة اليومية الافتراضية (${options.dailyTargetMinutes} دقيقة دون خصم مدة الحصص المتكررة)`
+          : `بناءً على الأولويات وهدفك اليومي (${options.dailyTargetMinutes} دقيقة دون خصم مدة الحصص المتكررة)`;
+        const capWord =
+          options.sameSubjectCap === 2
+            ? 'مهمتين'
+            : `${options.sameSubjectCap} مهمة`;
+        const capPart = options.relaxedSameSubjectCap
+          ? `، مع استهداف حد أقصى ${capWord} يوميًا من نفس المادة (وتجاوزه مؤقتًا عند عدم توفر يوم فارغ آخر)`
+          : `، وبحد أقصى ${capWord} منقولتين يوميًا من نفس المادة`;
+        const examPart =
+          options.avoidedExamDaysCount > 0
+            ? '، وتجنّب وضع مهام من مواد أخرى في يوم امتحان قريب (خلال 3 أيام أو أقل)'
+            : options.hasUrgentExamConflict
+              ? '، مع مراعاة وجود امتحان قريب خلال 3 أيام أو أقل'
+              : '';
+        return `${targetPart}${capPart}${examPart}. لن يزيد عدّاد التأجيل عند الموافقة.`;
+      },
+      affectedTasksList: (titles: string) => titles,
+      affectedTasksWithExams: (taskTitles: string, examTitles: string) =>
+        `${taskTitles} · (امتحانات متأخرة لم تُنقل: ${examTitles})`,
+      weeklyImpactWithinWeek: (weekEndLabel: string) =>
+        `تستوعب بقية الأسبوع الحالي (حتى ${weekEndLabel}) جميع المهام المنقولة دون ترحيل للأسبوع القادم.`,
+      weeklyImpactOverflows: (
+        nextWeekTasksPhrase: string,
+        firstNextWeekLabel: string,
+      ) =>
+        `تم ترحيل ${nextWeekTasksPhrase} إلى الأسبوع القادم (بدءًا من ${firstNextWeekLabel}) لعدم توفر سعة كافية في بقية الأسبوع الحالي.`,
+      weeklyImpactExceedsCapacitySuffix:
+        ' تنبيه: توجد مهمة واحدة على الأقل تتجاوز السعة اليومية المتاحة فوضعناها في أقل يوم ازدحامًا حتى لا تضيع أي مهمة.',
+      weeklyImpactExamsOnly:
+        'لا يتغير توزيع بقية الأسبوع الحالي ما لم تعدّل تاريخ الامتحان المتأخر يدويًا.',
+    },
+    movesListHeading: 'المهام المقترح نقلها',
+    moveArrowAria: 'إلى',
+    moveFromLabel: 'من:',
+    moveToLabel: 'إلى:',
+    badges: {
+      nextWeek: 'الأسبوع القادم',
+      clearedTime: (oldTime: string) => `ستُزال الساعة القديمة (${oldTime}) ليصبح الموعد يومًا كاملًا`,
+      exceedsCapacity: 'يتجاوز السعة اليومية (وُضع في أخف يوم حتى لا يضيع)',
+      relaxedSubjectCap: 'تجاوز حد نفس المادة لضيق السعة المتاحة',
+      defaultDuration: (minutes: number) => `تقدير افتراضي: ${minutes} دقيقة`,
+      estimatedDuration: (minutes: number) => `${minutes} دقيقة`,
+      deferUnchangedNote: 'الموافقة لا تزيد عدّاد التأجيل ولا تسجل تقصيرًا.',
+    },
+    overdueExams: {
+      heading: 'امتحانات متأخرة (لا تُنقل تلقائيًا)',
+      description:
+        'لا يقوم التطبيق بنقل موعد أي امتحان متأخر تلقائيًا. يمكنك إتمامه أو تعديل تاريخه يدويًا من قائمة المهام أدناه.',
+      dueDateLabel: (arabicDate: string, isoDate: string) =>
+        `كان موعده: ${arabicDate} (${isoDate})`,
+    },
+    buttons: {
+      approveQuick: 'موافقة',
+      approveFull: 'موافقة وتطبيق الخطة',
+      reject: 'رفض',
+      dismissForToday: 'إغلاق لليوم',
+      showDetails: 'عرض التفاصيل الكاملة',
+      hideDetails: 'إخفاء التفاصيل',
+      undo: 'تراجع عن إعادة الجدولة',
+      reopen: 'عرض اقتراح إعادة الجدولة',
+      applying: 'جارٍ التطبيق...',
+      undoing: 'جارٍ التراجع...',
+    },
+    undoBanner: {
+      heading: (count: number) =>
+        `تم تطبيق إعادة الجدولة على ${count === 1 ? 'مهمة واحدة' : count === 2 ? 'مهمتين' : count <= 10 ? `${count} مهام` : `${count} مهمة`}.`,
+      sessionOnlyNote:
+        'ملاحظة: زر «تراجع عن إعادة الجدولة» متاح خلال هذه الجلسة فقط (قبل تحديث الصفحة أو إغلاقها)، ويعيد المواعيد والأوقات الأصلية دون تغيير عدّاد التأجيل.',
+      skippedNote: (skippedCount: number) =>
+        `تم تخطي ${skippedCount === 1 ? 'عنصر واحد' : `${skippedCount} عناصر`} لكونه امتحانًا أو مكتملًا أو محذوفًا.`,
+    },
+    notices: {
+      applied: (count: number) =>
+        `تمت إعادة جدولة ${count === 1 ? 'مهمة واحدة' : count === 2 ? 'مهمتين' : count <= 10 ? `${count} مهام` : `${count} مهمة`} بنجاح دون زيادة عدّاد التأجيل.`,
+      appliedNone:
+        'لم يتغيّر أي موعد لأن المهام المعنية قد أُنجزت أو حُذفت أو كانت امتحانات.',
+      undone: (count: number) =>
+        `تم التراجع وإعادة ${count === 1 ? 'مهمة واحدة' : count === 2 ? 'مهمتين' : count <= 10 ? `${count} مهام` : `${count} مهمة`} إلى موعدها الأصلي.`,
+      undoneWithSkipped: (restored: number, skipped: number) =>
+        `تمت إعادة ${restored === 1 ? 'مهمة واحدة' : restored === 2 ? 'مهمتين' : restored <= 10 ? `${restored} مهام` : `${restored} مهمة`} إلى موعدها الأصلي، وتخطي ${skipped === 1 ? 'مهمة واحدة' : `${skipped} مهام`} لأنها أُنجزت أو حُذفت.`,
+      undoneNone:
+        'لم تتبقَ مهام لإعادتها لأنها أُنجزت أو حُذفت بالفعل.',
+      rejected:
+        'تم رفض الاقتراح وإبقاء مواعيدك كما هي دون أي تقصير أو تغيير في عدّاد التأجيل. سنعرضه مجددًا غدًا إذا بقيت مهام متأخرة.',
+      dismissed:
+        'تم إغلاق اقتراح إعادة الجدولة لبقية اليوم دون تغيير أي مهمة. يمكنك إعادة فتحه في أي وقت من الزر أدناه.',
+      dismissedHintLine:
+        'تم إغلاق اقتراح إعادة جدولة المهام المتأخرة لبقية اليوم.',
+      actionFailed:
+        'تعذّر حفظ إجراء إعادة الجدولة في قاعدة البيانات المحلية. حاول مرة أخرى.',
+      dismissFailed:
+        'تعذّر حفظ حالة الإغلاق لليوم في قاعدة البيانات المحلية. حاول مرة أخرى.',
+    },
+  },
 } as const;

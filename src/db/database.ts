@@ -52,6 +52,7 @@ export const APP_SETTING_KEYS = {
   timeZone: 'timeZone',
   weekStartDay: 'weekStartDay',
   theme: 'theme',
+  rescheduleDismissedDate: 'rescheduleDismissedDate',
 } as const;
 
 export interface DefaultCalendarSettings {

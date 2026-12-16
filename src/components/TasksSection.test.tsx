@@ -8,7 +8,7 @@ import {
   createSubject,
   updateLessonStatus,
 } from '@/src/db/curriculumStore';
-import {db, initializeDatabase} from '@/src/db/database';
+import {APP_SETTING_KEYS, db, initializeDatabase} from '@/src/db/database';
 import {AR_STRINGS} from '@/src/i18n/ar';
 import {TasksSection} from './TasksSection';
 
@@ -987,5 +987,240 @@ describe('اختبارات تكامل واجهة المهام والواجبات
     expect(largeGapWarning.textContent).toContain('واجب متأخر');
     expect(largeGapWarning.textContent).toContain('فات موعده بيومين');
     expect(largeGapWarning.textContent).toContain('17 نقطة');
+  });
+
+  it('يعرض وضع الموافقة السريعة لمهمة متأخرة واحدة، ويطبّق دون زيادة deferCount، ويتيح التراجع بالجلسة الحالية', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'واجب الفيزياء المتأخر',
+      type: 'homework',
+      selectSubject: true,
+      dueDate: '2026-12-14',
+      dueTime: '17:00',
+      estimatedMinutes: '45',
+    });
+
+    const card = container.querySelector('[data-section="reschedule-proposal"]')!;
+    expect(card).not.toBeNull();
+    expect(card.getAttribute('data-reschedule-mode')).toBe('quick');
+    expect(card.textContent).toContain('واجب الفيزياء المتأخر');
+    expect(card.textContent).toContain('17:00');
+    expect(card.querySelector('#reschedule-explanation-details')).toBeNull();
+
+    // توسيع التفاصيل الكاملة يعرض البنود الخمسة
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.showDetails, card)!.click();
+    });
+    expect(card.querySelectorAll('[data-reschedule-explanation]')).toHaveLength(5);
+
+    // الموافقة السريعة
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.approveQuick, card)!.click();
+    });
+    await flushAsync(8);
+
+    const savedAfterApply = (await db.tasks.toArray()).find(
+      (t) => t.title === 'واجب الفيزياء المتأخر',
+    )!;
+    expect(savedAfterApply.dueDate).toBe('2026-12-16');
+    expect(savedAfterApply.dueTime).toBeUndefined();
+    expect(savedAfterApply.deferCount).toBe(0);
+
+    // اختفاء بطاقة الاقتراح وظهور شريط التراجع مع ملاحظة الجلسة فقط
+    expect(container.querySelector('[data-section="reschedule-proposal"]')).toBeNull();
+    const undoBanner = container.querySelector('[data-section="reschedule-undo"]')!;
+    expect(undoBanner).not.toBeNull();
+    expect(undoBanner.textContent).toContain('خلال هذه الجلسة فقط');
+
+    // الضغط على التراجع يعيد التاريخ والساعة دون زيادة deferCount وتعود البطاقة للظهور
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.undo, undoBanner)!.click();
+    });
+    await flushAsync(8);
+
+    const savedAfterUndo = (await db.tasks.toArray()).find(
+      (t) => t.title === 'واجب الفيزياء المتأخر',
+    )!;
+    expect(savedAfterUndo.dueDate).toBe('2026-12-14');
+    expect(savedAfterUndo.dueTime).toBe('17:00');
+    expect(savedAfterUndo.deferCount).toBe(0);
+    expect(container.querySelector('[data-section="reschedule-undo"]')).toBeNull();
+    expect(
+      container.querySelector('[data-section="reschedule-proposal"]'),
+    ).not.toBeNull();
+  });
+
+  it('يعرض الوضع الكامل بالبنود الخمسة لـ 3 مهام من نفس المادة (2+1)، ولا ينقل الامتحان المتأخر ولا المهمة بلا موعد', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'فيزياء 1',
+      type: 'task',
+      selectSubject: true,
+      dueDate: '2026-12-13',
+      estimatedMinutes: '30',
+    });
+    vi.setSystemTime(new Date('2026-12-16T10:01:00Z'));
+    await addTaskViaForm({
+      title: 'فيزياء 2',
+      type: 'task',
+      selectSubject: true,
+      dueDate: '2026-12-14',
+      estimatedMinutes: '30',
+    });
+    vi.setSystemTime(new Date('2026-12-16T10:02:00Z'));
+    await addTaskViaForm({
+      title: 'فيزياء 3',
+      type: 'task',
+      selectSubject: true,
+      dueDate: '2026-12-15',
+      estimatedMinutes: '30',
+    });
+    vi.setSystemTime(new Date('2026-12-16T10:03:00Z'));
+    await addTaskViaForm({
+      title: 'امتحان الفيزياء المتأخر',
+      type: 'exam',
+      selectSubject: true,
+      dueDate: '2026-12-12',
+    });
+    vi.setSystemTime(new Date('2026-12-16T10:04:00Z'));
+    await addTaskViaForm({
+      title: 'مهمة مفتوحة بلا موعد',
+      type: 'task',
+      dueDate: '',
+    });
+
+    const card = container.querySelector('[data-section="reschedule-proposal"]')!;
+    expect(card).not.toBeNull();
+    expect(card.getAttribute('data-reschedule-mode')).toBe('full');
+    expect(card.querySelectorAll('[data-reschedule-explanation]')).toHaveLength(5);
+
+    const moveItems = Array.from(card.querySelectorAll('[data-reschedule-move]'));
+    expect(moveItems).toHaveLength(3);
+    const toDates = moveItems.map((el) => el.getAttribute('data-reschedule-to'));
+    expect(toDates.filter((d) => d === '2026-12-16')).toHaveLength(2);
+    expect(toDates.filter((d) => d === '2026-12-17')).toHaveLength(1);
+
+    // تنبيه الامتحان المتأخر ظاهر، والمهمة بلا موعد غير موجودة في البطاقة
+    expect(card.querySelector('[data-reschedule-overdue-exams]')?.textContent).toContain(
+      'امتحان الفيزياء المتأخر',
+    );
+    expect(card.textContent).not.toContain('مهمة مفتوحة بلا موعد');
+
+    // الموافقة وتطبيق الخطة
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.approveFull, card)!.click();
+    });
+    await flushAsync(8);
+
+    const allTasks = await db.tasks.toArray();
+    const exam = allTasks.find((t) => t.title === 'امتحان الفيزياء المتأخر')!;
+    const undated = allTasks.find((t) => t.title === 'مهمة مفتوحة بلا موعد')!;
+    expect(exam.dueDate).toBe('2026-12-12');
+    expect(undated.dueDate).toBeUndefined();
+    const physTasks = allTasks.filter((t) => t.title.startsWith('فيزياء '));
+    expect(physTasks.every((t) => (t.deferCount ?? 0) === 0)).toBe(true);
+    expect(physTasks.filter((t) => t.dueDate === '2026-12-16')).toHaveLength(2);
+    expect(physTasks.filter((t) => t.dueDate === '2026-12-17')).toHaveLength(1);
+  });
+
+  it('يحفظ الرفض/الإغلاق لليوم في appSettings ويبقى مخفيًا بعد F5، ويتيح إعادة الفتح، ويعود تلقائيًا في اليوم التالي', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة متأخرة للإغلاق',
+      type: 'task',
+      dueDate: '2026-12-14',
+    });
+
+    const card = container.querySelector('[data-section="reschedule-proposal"]')!;
+    expect(card).not.toBeNull();
+
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.reject, card)!.click();
+    });
+    await flushAsync(8);
+
+    expect(container.querySelector('[data-section="reschedule-proposal"]')).toBeNull();
+    const notice = container.querySelector('[data-reschedule-notice]')!;
+    expect(notice.textContent).toContain('دون أي تقصير');
+    const savedSetting = await db.appSettings.get(
+      APP_SETTING_KEYS.rescheduleDismissedDate,
+    );
+    expect(savedSetting?.value).toBe('2026-12-16');
+
+    const task = (await db.tasks.toArray())[0];
+    expect(task.dueDate).toBe('2026-12-14');
+    expect(task.deferCount).toBe(0);
+
+    // محاكاة F5 في نفس اليوم -> تبقى البطاقة مخفية ويظهر زر إعادة الفتح الصغير
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    expect(container.querySelector('[data-section="reschedule-proposal"]')).toBeNull();
+    const reopenBtn = container.querySelector<HTMLButtonElement>(
+      '[data-action="reopen-reschedule"]',
+    )!;
+    expect(reopenBtn).not.toBeNull();
+
+    // إعادة الفتح ثم الإغلاق لليوم مجددًا
+    await act(async () => {
+      reopenBtn.click();
+    });
+    await flushAsync(8);
+    const reopenedCard = container.querySelector(
+      '[data-section="reschedule-proposal"]',
+    )!;
+    expect(reopenedCard).not.toBeNull();
+
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.reschedule.buttons.dismissForToday,
+        reopenedCard,
+      )!.click();
+    });
+    await flushAsync(8);
+    expect(container.querySelector('[data-section="reschedule-proposal"]')).toBeNull();
+
+    // الانتقال لليوم التالي + إعادة التحميل -> تظهر البطاقة تلقائيًا
+    vi.setSystemTime(new Date('2026-12-17T10:00:00Z'));
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    expect(
+      container.querySelector('[data-section="reschedule-proposal"]'),
+    ).not.toBeNull();
+  });
+
+  it('لا يفشل بصمت عند خطأ التخزين أثناء تطبيق إعادة الجدولة ويعرض تنبيه role="alert"', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة اختبار الخطأ',
+      type: 'task',
+      dueDate: '2026-12-14',
+    });
+
+    const card = container.querySelector('[data-section="reschedule-proposal"]')!;
+    vi.spyOn(db.tasks, 'put').mockRejectedValueOnce(new Error('DB write failed'));
+
+    await act(async () => {
+      findExactButton(AR_STRINGS.reschedule.buttons.approveQuick, card)!.click();
+    });
+    await flushAsync(8);
+
+    const errorAlert = container.querySelector('[data-reschedule-error="true"]');
+    expect(errorAlert).not.toBeNull();
+    expect(errorAlert?.getAttribute('role')).toBe('alert');
+    expect(container.querySelector('[data-section="reschedule-undo"]')).toBeNull();
+    const task = (await db.tasks.toArray())[0];
+    expect(task.dueDate).toBe('2026-12-14');
   });
 });

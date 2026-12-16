@@ -6,8 +6,18 @@ import {
   createSubject,
   updateLesson,
 } from '@/src/db/curriculumStore';
-import {Rga3Database, SCHEMA_VERSION} from '@/src/db/database';
-import {createTask, loadTasksSnapshot, updateTask, updateTaskStatus} from '@/src/db/tasksStore';
+import {APP_SETTING_KEYS, Rga3Database, SCHEMA_VERSION} from '@/src/db/database';
+import {
+  applyReschedulePlan,
+  clearRescheduleDismissal,
+  createTask,
+  deleteTask,
+  dismissRescheduleForDate,
+  loadTasksSnapshot,
+  undoReschedulePlan,
+  updateTask,
+  updateTaskStatus,
+} from '@/src/db/tasksStore';
 import {AR_STRINGS} from '@/src/i18n/ar';
 
 const dbNamesToClean: string[] = [];
@@ -271,6 +281,105 @@ describe('ترحيل Dexie من الإصدار 1 إلى الإصدار 2 وحف�
     const snapshot = await loadTasksSnapshot(testDb);
     expect(snapshot.tasks).toHaveLength(2);
     expect(snapshot.tasks.every((t) => t.dueDate === undefined)).toBe(true);
+
+    testDb.close();
+  });
+
+  it('يطبّق إعادة الجدولة ويتراجع عنها في Dexie v2 دون زيادة deferCount وبحماية الامتحان والمكتمل والمحذوف وحفظ الإغلاق في appSettings', async () => {
+    const dbName = nextDbName('reschedule_v2');
+    const testDb = new Rga3Database(dbName);
+    await testDb.open();
+
+    const t1 = await createTask(
+      {
+        title: 'واجب بساعة قديمة',
+        type: 'homework',
+        dueDate: '2026-12-14',
+        dueTime: '16:30',
+      },
+      testDb,
+    );
+    const t2 = await createTask(
+      {title: 'مهمة مؤجلة مسبقًا', type: 'task', dueDate: '2026-12-13'},
+      testDb,
+    );
+    const exam = await createTask(
+      {title: 'امتحان متأخر', type: 'exam', dueDate: '2026-12-12'},
+      testDb,
+    );
+    const done = await createTask(
+      {title: 'مهمة مكتملة', type: 'task', dueDate: '2026-12-11'},
+      testDb,
+    );
+    if (!t1.ok || !t2.ok || !exam.ok || !done.ok) {
+      throw new Error('فشل إنشاء مهام الاختبار');
+    }
+
+    await updateTaskStatus(t2.data.id, 'deferred', testDb); // deferCount = 1
+    await updateTaskStatus(done.data.id, 'completed', testDb);
+
+    const applied = await applyReschedulePlan(
+      [
+        {taskId: t1.data.id, toDate: '2026-12-16'},
+        {taskId: t2.data.id, toDate: '2026-12-17'},
+        {taskId: exam.data.id, toDate: '2026-12-16'},
+        {taskId: done.data.id, toDate: '2026-12-16'},
+        {taskId: 'missing-id', toDate: '2026-12-16'},
+      ],
+      testDb,
+      new Date('2026-12-16T12:00:00Z'),
+    );
+
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(applied.data.appliedCount).toBe(2);
+    expect(applied.data.skippedCount).toBe(3);
+
+    const afterT1 = await testDb.tasks.get(t1.data.id);
+    const afterT2 = await testDb.tasks.get(t2.data.id);
+    const afterExam = await testDb.tasks.get(exam.data.id);
+    const afterDone = await testDb.tasks.get(done.data.id);
+    expect(afterT1?.dueDate).toBe('2026-12-16');
+    expect(afterT1?.dueTime).toBeUndefined();
+    expect(afterT1?.deferCount).toBe(0);
+    expect(afterT1?.status).toBe('pending');
+    expect(afterT2?.dueDate).toBe('2026-12-17');
+    expect(afterT2?.deferCount).toBe(1); // لم يزد!
+    expect(afterT2?.status).toBe('deferred');
+    expect(afterExam?.dueDate).toBe('2026-12-12'); // لم يُنقل!
+    expect(afterDone?.dueDate).toBe('2026-12-11'); // لم تُنقل!
+
+    // حذف t2 قبل التراجع -> يجب تخطيها بأمان واستعادة t1 بالساعة الأصلية
+    await deleteTask(t2.data.id, testDb);
+    const undone = await undoReschedulePlan(
+      applied.data.previousEntries,
+      testDb,
+      new Date('2026-12-16T12:05:00Z'),
+    );
+    expect(undone.ok).toBe(true);
+    if (!undone.ok) return;
+    expect(undone.data.restoredCount).toBe(1);
+    expect(undone.data.skippedCount).toBe(1);
+
+    const restoredT1 = await testDb.tasks.get(t1.data.id);
+    expect(restoredT1?.dueDate).toBe('2026-12-14');
+    expect(restoredT1?.dueTime).toBe('16:30');
+    expect(restoredT1?.deferCount).toBe(0);
+
+    // حفظ ومسح تاريخ الإغلاق اليومي في appSettings (على الإصدار 2)
+    expect(testDb.verno).toBe(2);
+    const dismissed = await dismissRescheduleForDate('2026-12-16', testDb);
+    expect(dismissed.ok).toBe(true);
+    const setting = await testDb.appSettings.get(
+      APP_SETTING_KEYS.rescheduleDismissedDate,
+    );
+    expect(setting?.value).toBe('2026-12-16');
+    const snap1 = await loadTasksSnapshot(testDb);
+    expect(snap1.rescheduleDismissedDate).toBe('2026-12-16');
+
+    await clearRescheduleDismissal(testDb);
+    const snap2 = await loadTasksSnapshot(testDb);
+    expect(snap2.rescheduleDismissedDate).toBeNull();
 
     testDb.close();
   });

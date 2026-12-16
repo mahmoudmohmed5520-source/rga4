@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenCheck,
   Calendar,
+  CalendarClock,
   CalendarOff,
   CheckCircle2,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import {PerformanceLogsList} from '@/src/components/PerformanceLogsList';
 import {PriorityFocusCard} from '@/src/components/PriorityFocusCard';
+import {RescheduleProposalCard} from '@/src/components/RescheduleProposalCard';
 import {TaskCompletionForm} from '@/src/components/TaskCompletionForm';
 import {TaskForm} from '@/src/components/TaskForm';
 import {
@@ -32,22 +34,29 @@ import {
   type TaskRecord,
 } from '@/src/db/database';
 import {
+  applyReschedulePlan,
+  clearRescheduleDismissal,
   completeTaskWithFollowUp,
   createTask,
   deleteTask,
+  dismissRescheduleForDate,
   loadTasksSnapshot,
+  undoReschedulePlan,
   updateTask,
   updateTaskLinkedLessonStatus,
   updateTaskStatus,
+  type AppliedRescheduleSnapshot,
 } from '@/src/db/tasksStore';
 import {
   DEFAULT_TIME_ZONE,
   DEFAULT_WEEK_START_DAY,
   formatArabicDate,
   getCairoTodayDateOnly,
+  type DateOnlyString,
   type StandardWeekdayIndex,
 } from '@/src/domain/cairoCalendar';
 import {buildPriorityPlan} from '@/src/domain/planning';
+import {buildReschedulePlan} from '@/src/domain/reschedule';
 import {
   computeTasksSummary,
   DEFAULT_TASK_FILTERS,
@@ -168,6 +177,16 @@ export function TasksSection() {
   >(null);
   const [priorityNotice, setPriorityNotice] = useState<string | null>(null);
 
+  // حالة إعادة الجدولة (المهمة 8ب): التراجع في حالة React للجلسة الحالية فقط، والإغلاق يُحفظ في appSettings
+  const [rescheduleDismissedDate, setRescheduleDismissedDate] =
+    useState<DateOnlyString | null>(null);
+  const [lastAppliedReschedule, setLastAppliedReschedule] =
+    useState<AppliedRescheduleSnapshot | null>(null);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [rescheduleUndoing, setRescheduleUndoing] = useState(false);
+  const [rescheduleNotice, setRescheduleNotice] = useState<string | null>(null);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+
   const [filters, setFilters] = useState<TaskFilterState>(DEFAULT_TASK_FILTERS);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
   const [formErrors, setFormErrors] = useState<string[]>([]);
@@ -208,6 +227,7 @@ export function TasksSection() {
     setPerformanceLogs(snapshot.performanceLogs);
     setTimeZone(snapshot.timeZone);
     setWeekStartDay(snapshot.weekStartDay);
+    setRescheduleDismissedDate(snapshot.rescheduleDismissedDate);
   };
 
   const refreshAll = async () => {
@@ -302,6 +322,154 @@ export function TasksSection() {
   const handleRestoreSuggested = () => {
     setPreferredCurrentTaskId(null);
     setPriorityNotice(AR_STRINGS.planning.restoreNotice);
+  };
+
+  const reschedulePlan = useMemo(
+    () =>
+      buildReschedulePlan({
+        tasks,
+        subjects,
+        lessons,
+        today: todayDate,
+        timeZone,
+        weekStartDay,
+        dailyTargetMinutes: studentProfile?.dailyTargetMinutes,
+        weeklyGoalHours: studentProfile?.weeklyGoalHours,
+      }),
+    [
+      tasks,
+      subjects,
+      lessons,
+      todayDate,
+      timeZone,
+      weekStartDay,
+      studentProfile?.dailyTargetMinutes,
+      studentProfile?.weeklyGoalHours,
+    ],
+  );
+
+  const isRescheduleDismissedToday = rescheduleDismissedDate === todayDate;
+
+  const handleApproveReschedule = async () => {
+    if (reschedulePlan.moves.length === 0 || rescheduleBusy) return;
+    setRescheduleError(null);
+    setRescheduleNotice(null);
+    setRescheduleBusy(true);
+
+    try {
+      const result = await applyReschedulePlan(reschedulePlan.moves);
+      if (!result.ok) {
+        setRescheduleError(
+          result.errors.join(' ') || AR_STRINGS.reschedule.notices.actionFailed,
+        );
+        return;
+      }
+
+      await refreshAll();
+      if (result.data.appliedCount > 0) {
+        setLastAppliedReschedule(result.data);
+        setRescheduleNotice(
+          AR_STRINGS.reschedule.notices.applied(result.data.appliedCount),
+        );
+      } else {
+        setLastAppliedReschedule(null);
+        setRescheduleNotice(AR_STRINGS.reschedule.notices.appliedNone);
+      }
+    } catch (error) {
+      setRescheduleError(toErrorMessage(error));
+    } finally {
+      setRescheduleBusy(false);
+    }
+  };
+
+  const handleUndoReschedule = async () => {
+    if (!lastAppliedReschedule || rescheduleBusy || rescheduleUndoing) return;
+    setRescheduleError(null);
+    setRescheduleNotice(null);
+    setRescheduleUndoing(true);
+
+    try {
+      const result = await undoReschedulePlan(
+        lastAppliedReschedule.previousEntries,
+      );
+      if (!result.ok) {
+        setRescheduleError(
+          result.errors.join(' ') || AR_STRINGS.reschedule.notices.actionFailed,
+        );
+        return;
+      }
+
+      await refreshAll();
+      setLastAppliedReschedule(null);
+      if (result.data.restoredCount > 0 && result.data.skippedCount > 0) {
+        setRescheduleNotice(
+          AR_STRINGS.reschedule.notices.undoneWithSkipped(
+            result.data.restoredCount,
+            result.data.skippedCount,
+          ),
+        );
+      } else if (result.data.restoredCount > 0) {
+        setRescheduleNotice(
+          AR_STRINGS.reschedule.notices.undone(result.data.restoredCount),
+        );
+      } else {
+        setRescheduleNotice(AR_STRINGS.reschedule.notices.undoneNone);
+      }
+    } catch (error) {
+      setRescheduleError(toErrorMessage(error));
+    } finally {
+      setRescheduleUndoing(false);
+    }
+  };
+
+  const handleDismissOrRejectReschedule = async (kind: 'reject' | 'dismiss') => {
+    if (rescheduleBusy) return;
+    setRescheduleError(null);
+    setRescheduleNotice(null);
+    setRescheduleBusy(true);
+
+    try {
+      const result = await dismissRescheduleForDate(todayDate);
+      if (!result.ok) {
+        setRescheduleError(
+          result.errors.join(' ') || AR_STRINGS.reschedule.notices.dismissFailed,
+        );
+        return;
+      }
+
+      await refreshAll();
+      setRescheduleNotice(
+        kind === 'reject'
+          ? AR_STRINGS.reschedule.notices.rejected
+          : AR_STRINGS.reschedule.notices.dismissed,
+      );
+    } catch (error) {
+      setRescheduleError(toErrorMessage(error));
+    } finally {
+      setRescheduleBusy(false);
+    }
+  };
+
+  const handleReopenReschedule = async () => {
+    if (rescheduleBusy) return;
+    setRescheduleError(null);
+    setRescheduleNotice(null);
+    setRescheduleBusy(true);
+
+    try {
+      const result = await clearRescheduleDismissal();
+      if (!result.ok) {
+        setRescheduleError(
+          result.errors.join(' ') || AR_STRINGS.reschedule.notices.dismissFailed,
+        );
+        return;
+      }
+      await refreshAll();
+    } catch (error) {
+      setRescheduleError(toErrorMessage(error));
+    } finally {
+      setRescheduleBusy(false);
+    }
   };
 
   const visibleTasks = useMemo(
@@ -584,6 +752,125 @@ export function TasksSection() {
         onSwapToNext={handleSwapToNext}
         onRestoreSuggested={handleRestoreSuggested}
       />
+
+      {rescheduleError && (
+        <div
+          role="alert"
+          data-reschedule-error="true"
+          className="rga-card border-[var(--status-danger-border)] p-4 text-xs sm:text-sm text-[var(--status-danger)] flex flex-wrap items-center justify-between gap-3"
+        >
+          <p className="flex items-start gap-2 min-w-0">
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span>{rescheduleError}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setRescheduleError(null)}
+            className="rga-btn-secondary min-h-9 px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 rga-focus-ring"
+          >
+            {AR_STRINGS.alerts.dismissAlert}
+          </button>
+        </div>
+      )}
+
+      {rescheduleNotice && (
+        <p
+          role="status"
+          data-reschedule-notice="true"
+          className="rga-surface-muted border-[var(--status-success-border)] px-4 py-3 text-xs sm:text-sm font-medium text-[var(--status-success)] flex items-start gap-2"
+        >
+          <CheckCircle2
+            className="w-4 h-4 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <span>{rescheduleNotice}</span>
+        </p>
+      )}
+
+      {lastAppliedReschedule && (
+        <section
+          aria-labelledby="reschedule-undo-heading"
+          data-section="reschedule-undo"
+          className="rga-card border-[var(--status-success-border)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <h3
+              id="reschedule-undo-heading"
+              className="text-sm sm:text-base font-bold text-[var(--text-primary)] inline-flex items-center gap-2"
+            >
+              <CheckCircle2
+                className="w-4 h-4 text-[var(--status-success)] shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                {AR_STRINGS.reschedule.undoBanner.heading(
+                  lastAppliedReschedule.appliedCount,
+                )}
+              </span>
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {AR_STRINGS.reschedule.undoBanner.sessionOnlyNote}
+            </p>
+            {lastAppliedReschedule.skippedCount > 0 && (
+              <p className="text-xs text-[var(--status-warning)]">
+                {AR_STRINGS.reschedule.undoBanner.skippedNote(
+                  lastAppliedReschedule.skippedCount,
+                )}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={rescheduleUndoing || rescheduleBusy}
+            onClick={() => void handleUndoReschedule()}
+            className="rga-btn-secondary min-h-11 px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rga-focus-ring disabled:opacity-60"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {rescheduleUndoing
+                ? AR_STRINGS.reschedule.buttons.undoing
+                : AR_STRINGS.reschedule.buttons.undo}
+            </span>
+          </button>
+        </section>
+      )}
+
+      {reschedulePlan.hasProposal && !isRescheduleDismissedToday && (
+        <RescheduleProposalCard
+          plan={reschedulePlan}
+          today={todayDate}
+          busy={rescheduleBusy || rescheduleUndoing}
+          onApprove={() => void handleApproveReschedule()}
+          onReject={() => void handleDismissOrRejectReschedule('reject')}
+          onDismissForToday={() =>
+            void handleDismissOrRejectReschedule('dismiss')
+          }
+        />
+      )}
+
+      {reschedulePlan.hasProposal && isRescheduleDismissedToday && (
+        <div className="rga-surface-muted px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+            <CalendarClock
+              className="w-4 h-4 text-[var(--accent-brand)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>{AR_STRINGS.reschedule.notices.dismissedHintLine}</span>
+          </span>
+          <button
+            type="button"
+            data-action="reopen-reschedule"
+            disabled={rescheduleBusy}
+            onClick={() => void handleReopenReschedule()}
+            className="rga-btn-secondary min-h-9 px-3 py-1 text-xs font-semibold whitespace-nowrap rga-focus-ring disabled:opacity-60"
+          >
+            {AR_STRINGS.reschedule.buttons.reopen}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* عمود النموذج المستقل */}
