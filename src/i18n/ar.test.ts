@@ -243,10 +243,48 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
       AR_STRINGS.planning.reasons.overdueWithHighBacklog(3),
       AR_STRINGS.planning.reasons.deferredThreeOrMore(3),
       AR_STRINGS.planning.reasons.subjectNotStarted('الكيمياء'),
+      AR_STRINGS.planning.remainingTimeLabel(null),
+      AR_STRINGS.planning.remainingTimeLabel(-1),
+      AR_STRINGS.planning.remainingTimeLabel(-2),
+      AR_STRINGS.planning.remainingTimeLabel(-5),
+      AR_STRINGS.planning.remainingTimeLabel(-12),
+      AR_STRINGS.planning.remainingTimeLabel(0),
+      AR_STRINGS.planning.remainingTimeLabel(1),
+      AR_STRINGS.planning.remainingTimeLabel(2),
+      AR_STRINGS.planning.remainingTimeLabel(3),
+      AR_STRINGS.planning.remainingTimeLabel(14),
+      AR_STRINGS.planning.swapWarnings.exam(
+        'امتحان الفيزياء',
+        AR_STRINGS.planning.swapWarnings.timingPhrase(3),
+      ),
+      AR_STRINGS.planning.swapWarnings.taskWithDate(
+        'واجب العربي',
+        AR_STRINGS.planning.swapWarnings.timingPhrase(-2),
+        17,
+      ),
+      AR_STRINGS.planning.swapWarnings.taskWithoutDate('مهمة مفتوحة', 15),
     ];
     for (const text of planningFormatters) {
       expect(text.trim().length).toBeGreaterThan(0);
     }
+    expect(AR_STRINGS.planning.remainingTimeLabel(3)).toBe('باقي 3 أيام');
+    expect(AR_STRINGS.planning.remainingTimeLabel(-2)).toBe('متأخر يومين');
+    expect(AR_STRINGS.planning.remainingTimeLabel(null)).toBe('بلا موعد');
     expect(AR_STRINGS.planning.backlogSummaryDetail(0, 0)).toBe('');
+
+    expect(
+      AR_STRINGS.tasks.notices.createdUndated('مهمة', 'تلخيص', false).trim()
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.createdUndated('واجب', 'حل مسائل', true).trim()
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.updatedUndated('تلخيص', false).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.updatedUndated('تلخيص', true).trim().length,
+    ).toBeGreaterThan(0);
   });
 });

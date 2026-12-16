@@ -28,6 +28,7 @@ import {
   PREREQUISITE_WEIGHTS,
   SUBJECT_PROGRESS_THRESHOLDS,
   SUBJECT_PROGRESS_WEIGHTS,
+  SWAP_PRIORITY_GAP_WARNING_THRESHOLD,
   URGENT_EXAM_DAYS_THRESHOLD,
   WEEKLY_GOAL_WEIGHTS,
 } from '@/src/domain/planningConfig';
@@ -116,6 +117,18 @@ export interface BuildPriorityPlanInput {
   preferredCurrentTaskId?: string | null;
 }
 
+export type SwapPriorityWarningReason = 'urgent_exam' | 'large_score_gap';
+
+export interface SwapPriorityWarning {
+  reason: SwapPriorityWarningReason;
+  suggestedTaskId: string;
+  suggestedTaskTitle: string;
+  suggestedTaskType: PlanningTaskType;
+  daysUntilDue: number | null;
+  scoreDifference: number;
+  message: string;
+}
+
 export interface PriorityPlanResult {
   rankedTasks: RankedPriorityTask[];
   currentTask: RankedPriorityTask | null;
@@ -123,6 +136,7 @@ export interface PriorityPlanResult {
   suggestedCurrentTask: RankedPriorityTask | null;
   suggestedNextTask: RankedPriorityTask | null;
   isManuallySwapped: boolean;
+  swapWarning: SwapPriorityWarning | null;
   backlog: BacklogSummary;
   weeklyGoalRemaining: boolean;
   completedMinutesThisWeek: number;
@@ -844,6 +858,11 @@ export function buildPriorityPlan(
     }
   }
 
+  const swapWarning =
+    isManuallySwapped && suggestedCurrentTask && currentTask
+      ? evaluateManualSwapWarning(suggestedCurrentTask, currentTask)
+      : null;
+
   return {
     rankedTasks,
     currentTask,
@@ -851,8 +870,65 @@ export function buildPriorityPlan(
     suggestedCurrentTask,
     suggestedNextTask,
     isManuallySwapped,
+    swapWarning,
     backlog,
     weeklyGoalRemaining,
     completedMinutesThisWeek,
+  };
+}
+
+/**
+ * يقيّم ما إذا كان تبديل الطالب إلى مهمة أخرى للجلسة يستدعي تنبيهًا لطيفًا
+ * (دون منع المتابعة ودون لغة لوم) عند وجود امتحان عاجل أو فرق نقاط واضح.
+ */
+export function evaluateManualSwapWarning(
+  suggestedCurrent: RankedPriorityTask,
+  chosenCurrent: RankedPriorityTask,
+): SwapPriorityWarning | null {
+  if (suggestedCurrent.task.id === chosenCurrent.task.id) {
+    return null;
+  }
+
+  const scoreDifference = suggestedCurrent.score - chosenCurrent.score;
+  const isUrgentExamGap =
+    suggestedCurrent.isUrgentExam && !chosenCurrent.isUrgentExam;
+  const isLargeScoreGap =
+    scoreDifference >= SWAP_PRIORITY_GAP_WARNING_THRESHOLD;
+
+  if (!isUrgentExamGap && !isLargeScoreGap) {
+    return null;
+  }
+
+  const reason: SwapPriorityWarningReason = isUrgentExamGap
+    ? 'urgent_exam'
+    : 'large_score_gap';
+  const {swapWarnings} = AR_STRINGS.planning;
+  const timingPhrase =
+    suggestedCurrent.daysUntilDue !== null
+      ? swapWarnings.timingPhrase(suggestedCurrent.daysUntilDue)
+      : null;
+
+  const message =
+    suggestedCurrent.task.type === 'exam' && timingPhrase !== null
+      ? swapWarnings.exam(suggestedCurrent.task.title, timingPhrase)
+      : timingPhrase !== null
+        ? swapWarnings.taskWithDate(
+            suggestedCurrent.task.title,
+            timingPhrase,
+            scoreDifference,
+          )
+        : swapWarnings.taskWithoutDate(
+            suggestedCurrent.task.title,
+            scoreDifference,
+          );
+
+  return {
+    reason,
+    suggestedTaskId: suggestedCurrent.task.id,
+    suggestedTaskTitle: suggestedCurrent.task.title,
+    suggestedTaskType: suggestedCurrent.task.type,
+    daysUntilDue: suggestedCurrent.daysUntilDue,
+    scoreDifference,
+    message,
   };
 }

@@ -74,7 +74,7 @@ export interface TaskRecord {
   type: 'task' | 'homework' | 'exam';
   subjectId?: string;
   lessonId?: string;
-  dueDate: DateOnlyString;
+  dueDate?: DateOnlyString;
   dueTime?: TimeOnlyString;
   status: 'pending' | 'completed' | 'deferred';
   deferCount?: number;

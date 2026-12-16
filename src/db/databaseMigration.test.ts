@@ -7,7 +7,7 @@ import {
   updateLesson,
 } from '@/src/db/curriculumStore';
 import {Rga3Database, SCHEMA_VERSION} from '@/src/db/database';
-import {createTask, updateTaskStatus} from '@/src/db/tasksStore';
+import {createTask, loadTasksSnapshot, updateTask, updateTaskStatus} from '@/src/db/tasksStore';
 import {AR_STRINGS} from '@/src/i18n/ar';
 
 const dbNamesToClean: string[] = [];
@@ -228,6 +228,49 @@ describe('ترحيل Dexie من الإصدار 1 إلى الإصدار 2 وحف�
 
     const d3 = await updateTaskStatus(created.data.id, 'deferred', testDb);
     expect(d3.ok && d3.data.deferCount).toBe(3);
+
+    testDb.close();
+  });
+
+  it('يحفظ المهمة والواجب بلا تاريخ في Dexie v2 دون الحاجة لترقية للإصدار 3 ويسمح بتعديل التاريخ أو مسحه', async () => {
+    const dbName = nextDbName('undated_tasks');
+    const testDb = new Rga3Database(dbName);
+    await testDb.open();
+
+    const undatedRes = await createTask(
+      {title: 'مهمة بلا تاريخ', type: 'task'},
+      testDb,
+    );
+    expect(undatedRes.ok).toBe(true);
+    if (!undatedRes.ok) return;
+    expect(undatedRes.data.dueDate).toBeUndefined();
+
+    const examRes = await createTask(
+      {title: 'امتحان بلا تاريخ', type: 'exam'},
+      testDb,
+    );
+    expect(examRes.ok).toBe(false);
+
+    const datedRes = await createTask(
+      {title: 'مهمة مؤرخة', type: 'homework', dueDate: '2026-12-20'},
+      testDb,
+    );
+    expect(datedRes.ok).toBe(true);
+    if (!datedRes.ok) return;
+
+    // مسح تاريخ مهمة مؤرخة عند التعديل
+    const clearedRes = await updateTask(
+      datedRes.data.id,
+      {title: 'مهمة أصبحت بلا تاريخ', type: 'homework', dueDate: ''},
+      testDb,
+    );
+    expect(clearedRes.ok).toBe(true);
+    if (!clearedRes.ok) return;
+    expect(clearedRes.data.dueDate).toBeUndefined();
+
+    const snapshot = await loadTasksSnapshot(testDb);
+    expect(snapshot.tasks).toHaveLength(2);
+    expect(snapshot.tasks.every((t) => t.dueDate === undefined)).toBe(true);
 
     testDb.close();
   });

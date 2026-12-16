@@ -198,12 +198,51 @@ describe('وحدة منطق المهام والواجبات والامتحانا
     );
     expect(missingDateWithTime.ok).toBe(false);
     if (!missingDateWithTime.ok) {
-      expect(missingDateWithTime.errors).toContain(
+      expect(missingDateWithTime.errors).not.toContain(
         AR_STRINGS.tasks.validation.dueDateRequired,
       );
       expect(missingDateWithTime.errors).toContain(
         AR_STRINGS.tasks.validation.timeWithoutDate,
       );
+    }
+
+    // السماح بالتاريخ الفارغ للمهمة والواجب فقط
+    for (const allowedType of ['task', 'homework'] as const) {
+      const undated = validateTaskInput(
+        {title: 'عنصر بلا موعد', type: allowedType, dueDate: '   '},
+        SUBJECTS,
+        LESSONS,
+      );
+      expect(undated.ok).toBe(true);
+      if (undated.ok) {
+        expect(undated.value.dueDate).toBeUndefined();
+        expect(undated.value.dueTime).toBeUndefined();
+      }
+    }
+
+    const undatedOmitted = validateTaskInput(
+      {title: 'مهمة بدون خاصية التاريخ', type: 'task'},
+      SUBJECTS,
+      LESSONS,
+    );
+    expect(undatedOmitted.ok).toBe(true);
+    if (undatedOmitted.ok) {
+      expect(undatedOmitted.value.dueDate).toBeUndefined();
+    }
+
+    // الامتحان يبقى تاريخه إلزاميًا
+    for (const emptyExamDate of [undefined, '', '   ']) {
+      const missingExamDate = validateTaskInput(
+        {title: 'امتحان الفيزياء', type: 'exam', dueDate: emptyExamDate},
+        SUBJECTS,
+        LESSONS,
+      );
+      expect(missingExamDate.ok).toBe(false);
+      if (!missingExamDate.ok) {
+        expect(missingExamDate.errors).toContain(
+          AR_STRINGS.tasks.validation.dueDateRequired,
+        );
+      }
     }
 
     const invalidDate = validateTaskInput(
@@ -451,5 +490,42 @@ describe('وحدة منطق المهام والواجبات والامتحانا
     expect(
       getTaskDueDateState({dueDate: '2026-12-20', status: 'deferred'}, '2026-12-16'),
     ).toBe('upcoming');
+    expect(
+      getTaskDueDateState({dueDate: undefined, status: 'pending'}, '2026-12-16'),
+    ).toBe('undated');
+    expect(
+      getTaskDueDateState({dueDate: undefined, status: 'deferred'}, '2026-12-16'),
+    ).toBe('undated');
+    expect(
+      getTaskDueDateState({dueDate: undefined, status: 'completed'}, '2026-12-16'),
+    ).toBe('completed');
+
+    // المهام بلا تاريخ تأتي دائمًا بعد كل المهام المؤرخة (حتى لو أُنشئت أقدم) وتُصفّى بنفس الطريقة
+    const uEarly = makeTask({
+      id: 'u_early',
+      dueDate: undefined,
+      type: 'homework',
+      status: 'pending',
+      subjectId: 'sub_phys',
+      createdAt: '2026-12-10T08:00:00.000Z',
+    });
+    const uLate = makeTask({
+      id: 'u_late',
+      dueDate: undefined,
+      type: 'task',
+      status: 'pending',
+      subjectId: 'sub_chem',
+      createdAt: '2026-12-19T08:00:00.000Z',
+    });
+    expect(
+      sortTasksForDisplay([uLate, t1, uEarly, t3]).map((t) => t.id),
+    ).toEqual(['t3', 't1', 'u_early', 'u_late']);
+    expect(
+      filterTasks([uLate, t1, uEarly, t3], {
+        type: 'homework',
+        status: 'pending',
+        subjectId: 'sub_phys',
+      }).map((t) => t.id),
+    ).toEqual(['u_early']);
   });
 });

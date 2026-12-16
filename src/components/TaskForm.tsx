@@ -75,7 +75,7 @@ export function TaskForm({
       setTitle(editingTask.title);
       setSubjectId(editingTask.subjectId ?? '');
       setLessonId(editingTask.lessonId ?? '');
-      setDueDate(editingTask.dueDate);
+      setDueDate(editingTask.dueDate ?? '');
       setDueTime(editingTask.dueTime ?? '');
       setEstimatedMinutes(
         editingTask.estimatedMinutes !== undefined
@@ -129,7 +129,7 @@ export function TaskForm({
       title,
       subjectId: subjectId || undefined,
       lessonId: lessonId || undefined,
-      dueDate,
+      dueDate: dueDate.trim() || undefined,
       dueTime: dueTime || undefined,
       estimatedMinutes: parsedEstimate,
       notes: notes || undefined,
@@ -272,15 +272,23 @@ export function TaskForm({
             htmlFor="task-due-date"
             className="block text-xs font-medium text-[var(--text-secondary)]"
           >
-            {AR_STRINGS.tasks.form.dueDateLabel}
+            {type === 'exam'
+              ? AR_STRINGS.tasks.form.examDueDateLabel
+              : AR_STRINGS.tasks.form.dueDateLabel}
           </label>
           <DateOnlyInput
             id="task-due-date"
             value={dueDate}
+            allowClear={type !== 'exam'}
             onChange={handleDueDateChange}
             weekStartDay={weekStartDay}
             timeZone={timeZone}
           />
+          <p className="text-xs text-[var(--text-secondary)]">
+            {type === 'exam'
+              ? AR_STRINGS.tasks.form.examDueDateRequiredHint
+              : AR_STRINGS.tasks.form.dueDateOptionalHint}
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

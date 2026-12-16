@@ -472,6 +472,7 @@ export const AR_STRINGS = {
       overdue: 'متأخرة عن الموعد',
       today: 'موعدها اليوم',
       upcoming: 'قادمة',
+      undated: 'بلا موعد',
       completed: 'منجزة',
     },
     form: {
@@ -486,7 +487,12 @@ export const AR_STRINGS = {
       noLessonOption: 'بدون درس محدد',
       selectSubjectFirstHint: 'اختر مادة أولًا لعرض دروسها وربط المهمة بدرس.',
       noLessonsInSubjectHint: 'لا توجد دروس مسجلة في هذه المادة بعد.',
-      dueDateLabel: 'تاريخ الاستحقاق / الامتحان (YYYY-MM-DD)',
+      dueDateLabel: 'تاريخ الاستحقاق (اختياري · YYYY-MM-DD)',
+      examDueDateLabel: 'تاريخ الامتحان (مطلوب · YYYY-MM-DD)',
+      dueDateOptionalHint:
+        'اتركه فارغًا إذا لا يوجد موعد محدد (تظهر «بلا موعد» وتأتي بعد المهام المؤرخة).',
+      examDueDateRequiredHint:
+        'تاريخ الامتحان إلزامي لأن محرك الأولويات يعتمد عليه.',
       dueTimeLabel: 'الساعة (اختياري · HH:mm)',
       estimatedMinutesLabel: 'الوقت التقديري (دقائق · اختياري)',
       estimatedMinutesPlaceholder: 'مثال: 45',
@@ -520,6 +526,7 @@ export const AR_STRINGS = {
       filteredEmptyTitle: 'لا توجد عناصر تطابق التصفية الحالية.',
       filteredEmptyCta: 'عرض جميع المهام',
       fullDayLabel: 'يوم كامل (بدون ساعة)',
+      undatedLabel: 'بلا موعد',
       estimatedMinutesLabel: (minutes: number) => `تقديري: ${minutes} دقيقة`,
       actualMinutesLabel: (minutes: number) => `الوقت الفعلي: ${minutes} دقيقة`,
       linkedLessonLabel: 'الدرس المرتبط:',
@@ -608,6 +615,14 @@ export const AR_STRINGS = {
         filtersAdjusted
           ? `تمت إضافة ${typeLabel} «${title}» ليوم ${arabicDate} (${isoDate})، وعُدّلت التصفية تلقائيًا لإظهاره فورًا.`
           : `تمت إضافة ${typeLabel} «${title}» ليوم ${arabicDate} (${isoDate}).`,
+      createdUndated: (
+        typeLabel: string,
+        title: string,
+        filtersAdjusted: boolean,
+      ) =>
+        filtersAdjusted
+          ? `تمت إضافة ${typeLabel} «${title}» (بلا موعد)، وعُدّلت التصفية تلقائيًا لإظهاره فورًا.`
+          : `تمت إضافة ${typeLabel} «${title}» (بلا موعد).`,
       updated: (
         title: string,
         arabicDate: string,
@@ -617,6 +632,10 @@ export const AR_STRINGS = {
         filtersAdjusted
           ? `تم حفظ تعديل «${title}» (${arabicDate} · ${isoDate})، وعُدّلت التصفية تلقائيًا لإظهاره.`
           : `تم حفظ تعديل «${title}» (${arabicDate} · ${isoDate}).`,
+      updatedUndated: (title: string, filtersAdjusted: boolean) =>
+        filtersAdjusted
+          ? `تم حفظ تعديل «${title}» (بلا موعد)، وعُدّلت التصفية تلقائيًا لإظهاره.`
+          : `تم حفظ تعديل «${title}» (بلا موعد).`,
       completed: (
         title: string,
         actualMinutes: number,
@@ -651,7 +670,8 @@ export const AR_STRINGS = {
       subjectNotFound: 'المادة المحددة غير موجودة.',
       lessonNotFound: 'الدرس المحدد غير موجود.',
       lessonSubjectMismatch: 'الدرس المختار لا يتبع المادة المحددة.',
-      dueDateRequired: 'يرجى إدخال تاريخ الاستحقاق بصيغة YYYY-MM-DD.',
+      dueDateRequired:
+        'تاريخ الامتحان إلزامي؛ يرجى إدخاله بصيغة YYYY-MM-DD.',
       invalidDueDate: 'صيغة التاريخ غير صالحة (المتوقع YYYY-MM-DD).',
       timeWithoutDate: 'لا يمكن تحديد ساعة دون تحديد تاريخ صالح.',
       invalidDueTime: 'صيغة الساعة غير صالحة (المتوقع HH:mm مثل 16:30).',
@@ -682,6 +702,49 @@ export const AR_STRINGS = {
     swapNotice: (title: string) =>
       `تم تقديم «${title}» لهذه الجلسة فقط دون تسجيل أي تقصير.`,
     restoreNotice: 'تمت العودة إلى الترتيب المقترح حسب الأولوية.',
+    remainingTimeLabel: (daysUntilDue: number | null) => {
+      if (daysUntilDue === null) {
+        return 'بلا موعد';
+      }
+      if (daysUntilDue < 0) {
+        const overdueDays = Math.abs(daysUntilDue);
+        if (overdueDays === 1) return 'متأخر يومًا';
+        if (overdueDays === 2) return 'متأخر يومين';
+        if (overdueDays <= 10) return `متأخر ${overdueDays} أيام`;
+        return `متأخر ${overdueDays} يومًا`;
+      }
+      if (daysUntilDue === 0) return 'اليوم';
+      if (daysUntilDue === 1) return 'باقي يوم واحد';
+      if (daysUntilDue === 2) return 'باقي يومان';
+      if (daysUntilDue <= 10) return `باقي ${daysUntilDue} أيام`;
+      return `باقي ${daysUntilDue} يومًا`;
+    },
+    swapWarnings: {
+      timingPhrase: (daysUntilDue: number) => {
+        if (daysUntilDue < 0) {
+          const overdueDays = Math.abs(daysUntilDue);
+          if (overdueDays === 1) return 'فات موعده بيوم واحد';
+          if (overdueDays === 2) return 'فات موعده بيومين';
+          if (overdueDays <= 10) return `فات موعده بـ ${overdueDays} أيام`;
+          return `فات موعده بـ ${overdueDays} يومًا`;
+        }
+        if (daysUntilDue === 0) return 'موعده اليوم';
+        if (daysUntilDue === 1) return 'باقي عليه يوم واحد (غدًا)';
+        if (daysUntilDue === 2) return 'باقي عليه يومان';
+        if (daysUntilDue <= 10) return `باقي عليه ${daysUntilDue} أيام`;
+        return `باقي عليه ${daysUntilDue} يومًا`;
+      },
+      exam: (title: string, timingPhrase: string) =>
+        `تنبيه: ${title} ${timingPhrase} وهو الأهم حاليًا. تقدر تكمل بهذه المهمة، لكن خلّي بالك من موعد الامتحان.`,
+      taskWithDate: (
+        title: string,
+        timingPhrase: string,
+        scoreDifference: number,
+      ) =>
+        `تنبيه: «${title}» ${timingPhrase} وأولويتها أعلى بفرق واضح (${scoreDifference} نقطة). تقدر تكمل بهذه المهمة، لكن خلّي بالك من موعدها.`,
+      taskWithoutDate: (title: string, scoreDifference: number) =>
+        `تنبيه: «${title}» أولويتها أعلى بفرق واضح (${scoreDifference} نقطة). تقدر تكمل بهذه المهمة، لكن خلّيها في بالك.`,
+    },
     prerequisiteBlockedNote: (lessonTitle: string) =>
       `ملاحظة: يعتمد على درس «${lessonTitle}» الذي لم ينتهِ بعد.`,
     backlogLevels: {

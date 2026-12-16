@@ -23,14 +23,19 @@ export type TaskType = (typeof TASK_TYPES)[number];
 export const TASK_STATUSES = ['pending', 'completed', 'deferred'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export type TaskDueDateState = 'completed' | 'overdue' | 'today' | 'upcoming';
+export type TaskDueDateState =
+  | 'completed'
+  | 'overdue'
+  | 'today'
+  | 'upcoming'
+  | 'undated';
 
 export interface TaskInput {
   title: string;
   type: TaskType;
   subjectId?: string;
   lessonId?: string;
-  dueDate: string;
+  dueDate?: string;
   dueTime?: string;
   estimatedMinutes?: number;
   notes?: string;
@@ -41,7 +46,7 @@ export interface NormalizedTaskInput {
   type: TaskType;
   subjectId?: string;
   lessonId?: string;
-  dueDate: DateOnlyString;
+  dueDate?: DateOnlyString;
   dueTime?: TimeOnlyString;
   estimatedMinutes?: number;
   notes?: string;
@@ -111,7 +116,8 @@ export function validateTaskInput(
   const title = input.title.trim();
   const rawSubjectId = input.subjectId?.trim() || undefined;
   const rawLessonId = input.lessonId?.trim() || undefined;
-  const rawDueDate = input.dueDate.trim();
+  const rawDueDate = input.dueDate?.trim() ?? '';
+  const isExam = input.type === 'exam';
   const rawDueTime = input.dueTime?.trim() || undefined;
   const notes = input.notes?.trim() || undefined;
 
@@ -157,7 +163,9 @@ export function validateTaskInput(
 
   let validatedDate: DateOnlyString | undefined;
   if (!rawDueDate) {
-    errors.push(AR_STRINGS.tasks.validation.dueDateRequired);
+    if (isExam) {
+      errors.push(AR_STRINGS.tasks.validation.dueDateRequired);
+    }
   } else if (!isValidDateOnly(rawDueDate)) {
     errors.push(AR_STRINGS.tasks.validation.invalidDueDate);
   } else {
@@ -193,7 +201,7 @@ export function validateTaskInput(
     errors.push(AR_STRINGS.tasks.validation.invalidEstimatedMinutes);
   }
 
-  if (errors.length > 0 || validatedDate === undefined) {
+  if (errors.length > 0 || (isExam && validatedDate === undefined)) {
     return {ok: false, errors};
   }
 
@@ -283,13 +291,21 @@ export function validatePostCompletionInput(
  */
 export function sortTasksForDisplay(tasks: readonly TaskRecord[]): TaskRecord[] {
   return [...tasks].sort((a, b) => {
-    const dateDiff = a.dueDate.localeCompare(b.dueDate);
-    if (dateDiff !== 0) return dateDiff;
+    const aHasDate = Boolean(a.dueDate && a.dueDate.trim().length > 0);
+    const bHasDate = Boolean(b.dueDate && b.dueDate.trim().length > 0);
+    if (aHasDate !== bHasDate) {
+      return aHasDate ? -1 : 1;
+    }
 
-    const timeA = a.dueTime ?? '99:99';
-    const timeB = b.dueTime ?? '99:99';
-    const timeDiff = timeA.localeCompare(timeB);
-    if (timeDiff !== 0) return timeDiff;
+    if (aHasDate && bHasDate && a.dueDate && b.dueDate) {
+      const dateDiff = a.dueDate.localeCompare(b.dueDate);
+      if (dateDiff !== 0) return dateDiff;
+
+      const timeA = a.dueTime ?? '99:99';
+      const timeB = b.dueTime ?? '99:99';
+      const timeDiff = timeA.localeCompare(timeB);
+      if (timeDiff !== 0) return timeDiff;
+    }
 
     return a.createdAt.localeCompare(b.createdAt);
   });
@@ -376,6 +392,9 @@ export function getTaskDueDateState(
 ): TaskDueDateState {
   if (task.status === 'completed') {
     return 'completed';
+  }
+  if (!task.dueDate || task.dueDate.trim() === '') {
+    return 'undated';
   }
   if (task.dueDate < todayDate) {
     return 'overdue';

@@ -680,4 +680,312 @@ describe('اختبارات تكامل واجهة المهام والواجبات
     const [saved] = await db.tasks.toArray();
     expect(saved.deferCount).toBe(2);
   });
+
+  it('يسمح بإنشاء مهمة وواجب بلا تاريخ، يعرضهما بعد المهام المؤرخة بعلامة «بلا موعد» ويبقيان بعد F5، ويرفض الامتحان بلا تاريخ', async () => {
+    await mountSection();
+
+    // 1. إضافة مهمة بلا تاريخ أولًا (بمسح خانة التاريخ)
+    await addTaskViaForm({
+      title: 'تلخيص إضافي بلا موعد',
+      type: 'task',
+      dueDate: '',
+    });
+
+    // تقديم ساعة الاختبار الوهمية دقيقة لضمان اختلاف createdAt وترتيب حتمي
+    vi.setSystemTime(new Date('2026-12-16T10:01:00Z'));
+
+    // 2. إضافة واجب بلا تاريخ ومربوط بمادة الفيزياء
+    await addTaskViaForm({
+      title: 'واجب مفتوح بلا موعد',
+      type: 'homework',
+      selectSubject: true,
+      dueDate: '',
+    });
+
+    // 3. إضافة مهمة مؤرخة بعدها للتحقق من أنها تسبق المهام بلا تاريخ في العرض
+    await addTaskViaForm({
+      title: 'مراجعة مؤرخة الأسبوع القادم',
+      type: 'task',
+      dueDate: '2026-12-22',
+    });
+
+    const getOrderedCards = () =>
+      Array.from(container.querySelectorAll<HTMLLIElement>('[data-task-id]'));
+
+    const cards = getOrderedCards();
+    expect(cards).toHaveLength(3);
+    expect(cards[0].textContent).toContain('مراجعة مؤرخة الأسبوع القادم');
+    expect(cards[1].textContent).toContain('تلخيص إضافي بلا موعد');
+    expect(cards[1].getAttribute('data-task-due-state')).toBe('undated');
+    const indicator = cards[1].querySelector('[data-undated-indicator="true"]')!;
+    expect(indicator).not.toBeNull();
+    expect(indicator.textContent).toContain(AR_STRINGS.tasks.list.undatedLabel);
+    expect(indicator.querySelector('svg')).not.toBeNull();
+    expect(cards[2].textContent).toContain('واجب مفتوح بلا موعد');
+
+    // بطاقة اقتراح البدء الآن تعرض المؤرخة أولًا وغير المؤرخة تالية مع علامة «بلا موعد»
+    const prioritySection = container.querySelector(
+      '[data-section="priority-focus"]',
+    )!;
+    expect(
+      prioritySection.querySelector('[data-priority-slot="current"]')
+        ?.textContent,
+    ).toContain('مراجعة مؤرخة الأسبوع القادم');
+    expect(
+      prioritySection.querySelector('[data-priority-slot="next"]')?.textContent,
+    ).toContain(AR_STRINGS.tasks.list.undatedLabel);
+
+    // 4. محاولة إضافة امتحان بلا تاريخ -> يجب رفضها برسالة role="alert" وعدم حفظها
+    await addTaskViaForm({
+      title: 'امتحان بدون تاريخ',
+      type: 'exam',
+      dueDate: '',
+    });
+    const form = container.querySelector('#task-title')!.closest('form')!;
+    const alert = form.querySelector('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toContain(
+      AR_STRINGS.tasks.validation.dueDateRequired,
+    );
+    expect(await db.tasks.count()).toBe(3);
+
+    // 5. محاكاة F5: إزالة المكوّن وإعادة تركيبه -> تبقى المهام بلا تاريخ بعد المؤرخة
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    const reloadedCards = getOrderedCards();
+    expect(reloadedCards).toHaveLength(3);
+    expect(reloadedCards[0].textContent).toContain('مراجعة مؤرخة الأسبوع القادم');
+    expect(reloadedCards[1].textContent).toContain('تلخيص إضافي بلا موعد');
+    expect(reloadedCards[1].textContent).toContain(
+      AR_STRINGS.tasks.list.undatedLabel,
+    );
+    expect(reloadedCards[2].textContent).toContain('واجب مفتوح بلا موعد');
+
+    const stored = await db.tasks.toArray();
+    const storedUndated = stored.find((t) => t.title === 'تلخيص إضافي بلا موعد')!;
+    expect(storedUndated.dueDate).toBeUndefined();
+    expect(storedUndated.dueTime).toBeUndefined();
+  });
+
+  it('يعرض شارة النوع بأيقونة ونص والمدة المتبقية على البطاقتين، ويُظهر تنبيه الامتحان العاجل فوق رسالة عدم التقصير عند التبديل', async () => {
+    await mountSection();
+
+    // اليوم 2026-12-16 -> امتحان بعد 3 أيام (2026-12-19) وواجب بعد 7 أيام (2026-12-23)
+    await addTaskViaForm({
+      title: 'واجب الأسبوع القادم',
+      type: 'homework',
+      dueDate: '2026-12-23',
+    });
+    await addTaskViaForm({
+      title: 'امتحان الفيزياء',
+      type: 'exam',
+      selectSubject: true,
+      dueDate: '2026-12-19',
+    });
+
+    const prioritySection = container.querySelector(
+      '[data-section="priority-focus"]',
+    )!;
+    const currentSlot = prioritySection.querySelector(
+      '[data-priority-slot="current"]',
+    )!;
+    const nextSlot = prioritySection.querySelector(
+      '[data-priority-slot="next"]',
+    )!;
+
+    // شارة النوع والمدة المتبقية بأيقونة ونص على البطاقة الحالية (امتحان)
+    const currentTypeBadge = currentSlot.querySelector(
+      '[data-priority-task-type="exam"]',
+    )!;
+    expect(currentTypeBadge).not.toBeNull();
+    expect(currentTypeBadge.textContent).toContain('امتحان');
+    expect(currentTypeBadge.querySelector('svg')).not.toBeNull();
+
+    const currentRemaining = currentSlot.querySelector(
+      '[data-priority-remaining-time="3"]',
+    )!;
+    expect(currentRemaining).not.toBeNull();
+    expect(currentRemaining.textContent).toContain('باقي 3 أيام');
+    expect(currentRemaining.querySelector('svg')).not.toBeNull();
+
+    // شارة النوع والمدة المتبقية بأيقونة ونص على البطاقة التالية (واجب)
+    const nextTypeBadge = nextSlot.querySelector(
+      '[data-priority-task-type="homework"]',
+    )!;
+    expect(nextTypeBadge).not.toBeNull();
+    expect(nextTypeBadge.textContent).toContain('واجب');
+    expect(nextTypeBadge.querySelector('svg')).not.toBeNull();
+
+    const nextRemaining = nextSlot.querySelector(
+      '[data-priority-remaining-time="7"]',
+    )!;
+    expect(nextRemaining).not.toBeNull();
+    expect(nextRemaining.textContent).toContain('باقي 7 أيام');
+    expect(nextRemaining.querySelector('svg')).not.toBeNull();
+
+    // لا يوجد تنبيه قبل التبديل
+    expect(
+      prioritySection.querySelector('[data-priority-swap-warning]'),
+    ).toBeNull();
+
+    // الضغط على «سأبدأ بالمهمة التالية»
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.planning.swapToNextButton,
+        prioritySection,
+      )!.click();
+    });
+    await flushAsync(4);
+
+    // لم يُمنع المستخدم من المتابعة، وتبقى البطاقة التالية موضِّحة أن الامتحان قريب
+    const swappedCurrent = prioritySection.querySelector(
+      '[data-priority-slot="current"]',
+    )!;
+    const swappedNext = prioritySection.querySelector(
+      '[data-priority-slot="next"]',
+    )!;
+    expect(swappedCurrent.textContent).toContain('واجب الأسبوع القادم');
+    expect(swappedCurrent.textContent).toContain(
+      AR_STRINGS.planning.manualSwapBadge,
+    );
+    expect(
+      swappedNext.querySelector('[data-priority-task-type="exam"]'),
+    ).not.toBeNull();
+    expect(swappedNext.textContent).toContain(
+      AR_STRINGS.planning.urgentExamBadge,
+    );
+
+    // ظهور تنبيه فرق الأولوية بأيقونة فوق رسالة عدم التقصير
+    const warning = prioritySection.querySelector(
+      '[data-priority-swap-warning="urgent_exam"]',
+    )!;
+    const notice = prioritySection.querySelector('[role="status"]')!;
+    expect(warning).not.toBeNull();
+    expect(warning.getAttribute('role')).toBe('alert');
+    expect(warning.querySelector('svg')).not.toBeNull();
+    expect(warning.textContent).toBe(
+      'تنبيه: امتحان الفيزياء باقي عليه 3 أيام وهو الأهم حاليًا. تقدر تكمل بهذه المهمة، لكن خلّي بالك من موعد الامتحان.',
+    );
+    expect(notice).not.toBeNull();
+    expect(notice.textContent).toContain('دون تسجيل أي تقصير');
+    expect(
+      Boolean(
+        warning.compareDocumentPosition(notice) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+
+    // عند العودة للترتيب المقترح يختفي التنبيه
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.planning.restoreSuggestedButton,
+        prioritySection,
+      )!.click();
+    });
+    await flushAsync(4);
+    expect(
+      prioritySection.querySelector('[data-priority-swap-warning]'),
+    ).toBeNull();
+  });
+
+  it('يخفي تنبيه التبديل عند فرق نقاط صغير، ويعرض «متأخر يومين» و«بلا موعد» وتنبيه فرق النقاط الكبير', async () => {
+    await mountSection();
+
+    // 1. فرق نقاط صغير: مهمة اليوم (17) ومهمة الغد (11) -> فرق 6 < 15
+    await addTaskViaForm({
+      title: 'مهمة اليوم',
+      type: 'task',
+      dueDate: '2026-12-16',
+    });
+    await addTaskViaForm({
+      title: 'مهمة الغد',
+      type: 'task',
+      dueDate: '2026-12-17',
+    });
+
+    const prioritySection = container.querySelector(
+      '[data-section="priority-focus"]',
+    )!;
+    const taskBadge = prioritySection.querySelector(
+      '[data-priority-slot="current"] [data-priority-task-type="task"]',
+    )!;
+    expect(taskBadge.textContent).toContain('مهمة');
+    expect(taskBadge.querySelector('svg')).not.toBeNull();
+    expect(
+      prioritySection.querySelector(
+        '[data-priority-slot="current"] [data-priority-remaining-time="0"]',
+      )?.textContent,
+    ).toContain('اليوم');
+    expect(
+      prioritySection.querySelector(
+        '[data-priority-slot="next"] [data-priority-remaining-time="1"]',
+      )?.textContent,
+    ).toContain('باقي يوم واحد');
+
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.planning.swapToNextButton,
+        prioritySection,
+      )!.click();
+    });
+    await flushAsync(4);
+    expect(
+      prioritySection.querySelector('[data-priority-swap-warning]'),
+    ).toBeNull();
+    expect(prioritySection.querySelector('[role="status"]')?.textContent).toContain(
+      'دون تسجيل أي تقصير',
+    );
+
+    // 2. حالة «متأخر يومين» + «بلا موعد» مع فرق نقاط كبير (23 مقابل 6 -> 17 >= 15)
+    await db.tasks.clear();
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'واجب متأخر',
+      type: 'homework',
+      dueDate: '2026-12-14',
+    });
+    await addTaskViaForm({
+      title: 'مهمة مفتوحة بلا موعد',
+      type: 'task',
+      dueDate: '',
+    });
+
+    const reloadedSection = container.querySelector(
+      '[data-section="priority-focus"]',
+    )!;
+    expect(
+      reloadedSection.querySelector(
+        '[data-priority-slot="current"] [data-priority-remaining-time="-2"]',
+      )?.textContent,
+    ).toContain('متأخر يومين');
+    const undatedRemaining = reloadedSection.querySelector(
+      '[data-priority-slot="next"] [data-priority-remaining-time="undated"]',
+    )!;
+    expect(undatedRemaining.textContent).toContain('بلا موعد');
+    expect(undatedRemaining.querySelector('svg')).not.toBeNull();
+
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.planning.swapToNextButton,
+        reloadedSection,
+      )!.click();
+    });
+    await flushAsync(4);
+    const largeGapWarning = reloadedSection.querySelector(
+      '[data-priority-swap-warning="large_score_gap"]',
+    )!;
+    expect(largeGapWarning).not.toBeNull();
+    expect(largeGapWarning.textContent).toContain('واجب متأخر');
+    expect(largeGapWarning.textContent).toContain('فات موعده بيومين');
+    expect(largeGapWarning.textContent).toContain('17 نقطة');
+  });
 });

@@ -13,6 +13,7 @@ import {
   MAX_PRIORITY_SCORE,
   PREREQUISITE_WEIGHTS,
   SUBJECT_PROGRESS_WEIGHTS,
+  SWAP_PRIORITY_GAP_WARNING_THRESHOLD,
   WEEKLY_GOAL_WEIGHTS,
 } from '@/src/domain/planningConfig';
 import {AR_STRINGS} from '@/src/i18n/ar';
@@ -693,5 +694,104 @@ describe('محرك ترتيب الأولويات وكشف التراكمات (ا
     expect(goalMetPlan.completedMinutesThisWeek).toBe(120);
     expect(goalMetPlan.weeklyGoalRemaining).toBe(false);
     expect(goalMetPlan.currentTask?.breakdown.weeklyGoal).toBe(0);
+  });
+
+  it('يحسب تنبيه فرق الأولوية عند التبديل اليدوي: يظهر للامتحان العاجل أو فرق نقاط كبير ويختفي عند الفرق الصغير أو دون تبديل', () => {
+    const subjects = [
+      makeSubject('sub-phys', 'الفيزياء'),
+      makeSubject('sub-arab', 'العربي'),
+    ];
+    const tasks = [
+      makeTask({
+        id: 't-exam',
+        title: 'امتحان الفيزياء',
+        type: 'exam',
+        subjectId: 'sub-phys',
+        dueDate: '2026-12-19', // بعد 3 أيام
+      }),
+      makeTask({
+        id: 't-hw-heavy',
+        title: 'واجب عربي متأخر جدًا',
+        type: 'homework',
+        subjectId: 'sub-arab',
+        dueDate: '2026-12-10', // نقاطه أعلى لكنه ليس امتحانًا عاجلًا
+        deferCount: 3,
+      }),
+      makeTask({
+        id: 't-hw-2',
+        title: 'واجب عربي 2',
+        subjectId: 'sub-arab',
+        dueDate: '2026-12-10',
+      }),
+      makeTask({
+        id: 't-hw-3',
+        title: 'واجب عربي 3',
+        subjectId: 'sub-arab',
+        dueDate: '2026-12-10',
+      }),
+    ];
+
+    const noSwap = buildPriorityPlan({
+      tasks,
+      subjects,
+      lessons: [],
+      today: '2026-12-16',
+    });
+    expect(noSwap.swapWarning).toBeNull();
+
+    // التبديل عن امتحان عاجل يظهر التنبيه حتى لو كانت المهمة المختارة أعلى نقاطًا
+    const urgentSwap = buildPriorityPlan({
+      tasks,
+      subjects,
+      lessons: [],
+      today: '2026-12-16',
+      preferredCurrentTaskId: 't-hw-heavy',
+    });
+    expect(urgentSwap.swapWarning?.reason).toBe('urgent_exam');
+    expect(urgentSwap.swapWarning?.message).toBe(
+      'تنبيه: امتحان الفيزياء باقي عليه 3 أيام وهو الأهم حاليًا. تقدر تكمل بهذه المهمة، لكن خلّي بالك من موعد الامتحان.',
+    );
+
+    // فرق نقاط صغير (17 مقابل 11 -> 6 < 15) -> لا يظهر تنبيه
+    const smallGapSwap = buildPriorityPlan({
+      tasks: [
+        makeTask({id: 't-today', title: 'مهمة اليوم', dueDate: '2026-12-16'}),
+        makeTask({id: 't-tomorrow', title: 'مهمة الغد', dueDate: '2026-12-17'}),
+      ],
+      subjects: [],
+      lessons: [],
+      today: '2026-12-16',
+      preferredCurrentTaskId: 't-tomorrow',
+    });
+    expect(
+      (smallGapSwap.suggestedCurrentTask?.score ?? 0) -
+        (smallGapSwap.currentTask?.score ?? 0),
+    ).toBeLessThan(SWAP_PRIORITY_GAP_WARNING_THRESHOLD);
+    expect(smallGapSwap.swapWarning).toBeNull();
+
+    // فرق نقاط كبير بين مهمتين غير امتحانيتين (>= 15) -> يظهر تنبيه large_score_gap
+    const largeGapSwap = buildPriorityPlan({
+      tasks: [
+        makeTask({
+          id: 't-overdue',
+          title: 'واجب متأخر',
+          type: 'homework',
+          dueDate: '2026-12-14', // 12 + 6 + 5 = 23
+        }),
+        makeTask({
+          id: 't-next-week',
+          title: 'مهمة الأسبوع القادم',
+          dueDate: '2026-12-25', // 6 فقط -> فرق 17
+        }),
+      ],
+      subjects: [],
+      lessons: [],
+      today: '2026-12-16',
+      preferredCurrentTaskId: 't-next-week',
+    });
+    expect(largeGapSwap.swapWarning?.reason).toBe('large_score_gap');
+    expect(largeGapSwap.swapWarning?.scoreDifference).toBe(17);
+    expect(largeGapSwap.swapWarning?.message).toContain('واجب متأخر');
+    expect(largeGapSwap.swapWarning?.message).toContain('فات موعده بيومين');
   });
 });

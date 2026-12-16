@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenCheck,
   Calendar,
+  CalendarOff,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -121,6 +122,14 @@ function renderDueStateBadge(state: TaskDueDateState) {
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-warning)]">
         <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>{AR_STRINGS.tasks.dueStates.today}</span>
+      </span>
+    );
+  }
+  if (state === 'undated') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+        <CalendarOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>{AR_STRINGS.tasks.dueStates.undated}</span>
       </span>
     );
   }
@@ -332,21 +341,31 @@ export function TasksSection() {
       await refreshAll();
       const saved = result.data;
       const filtersAdjusted = revealTask(saved);
-      const arabicDate = formatArabicDate(saved.dueDate);
-      const notice = editingTask
-        ? AR_STRINGS.tasks.notices.updated(
-            saved.title,
-            arabicDate,
-            saved.dueDate,
-            filtersAdjusted,
-          )
-        : AR_STRINGS.tasks.notices.created(
-            AR_STRINGS.tasks.types[saved.type],
-            saved.title,
-            arabicDate,
-            saved.dueDate,
-            filtersAdjusted,
-          );
+      const notice = saved.dueDate
+        ? editingTask
+          ? AR_STRINGS.tasks.notices.updated(
+              saved.title,
+              formatArabicDate(saved.dueDate),
+              saved.dueDate,
+              filtersAdjusted,
+            )
+          : AR_STRINGS.tasks.notices.created(
+              AR_STRINGS.tasks.types[saved.type],
+              saved.title,
+              formatArabicDate(saved.dueDate),
+              saved.dueDate,
+              filtersAdjusted,
+            )
+        : editingTask
+          ? AR_STRINGS.tasks.notices.updatedUndated(
+              saved.title,
+              filtersAdjusted,
+            )
+          : AR_STRINGS.tasks.notices.createdUndated(
+              AR_STRINGS.tasks.types[saved.type],
+              saved.title,
+              filtersAdjusted,
+            );
 
       setEditingTask(null);
       setFormNotice(notice);
@@ -805,6 +824,7 @@ export function TasksSection() {
                       key={task.id}
                       data-task-id={task.id}
                       data-task-status={task.status}
+                      data-task-due-state={dueState}
                       className={`rga-surface-muted p-4 space-y-4 ${
                         isCompleting || isHighlighted
                           ? 'border-[var(--accent-brand)]'
@@ -818,7 +838,7 @@ export function TasksSection() {
                           {renderTypeBadge(task.type)}
                           <span aria-hidden="true" className="text-[var(--text-secondary)]">·</span>
                           {renderStatusBadge(task.status)}
-                          {dueState !== 'completed' && (
+                          {dueState !== 'completed' && dueState !== 'undated' && (
                             <>
                               <span aria-hidden="true" className="text-[var(--text-secondary)]">·</span>
                               {renderDueStateBadge(dueState)}
@@ -837,16 +857,31 @@ export function TasksSection() {
                         </p>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
-                          <span>
-                            {formatArabicDate(task.dueDate)}{' '}
-                            <span className="font-mono" dir="ltr">
-                              ({task.dueDate})
+                          {task.dueDate ? (
+                            <>
+                              <span>
+                                {formatArabicDate(task.dueDate)}{' '}
+                                <span className="font-mono" dir="ltr">
+                                  ({task.dueDate})
+                                </span>
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {task.dueTime ?? AR_STRINGS.tasks.list.fullDayLabel}
+                              </span>
+                            </>
+                          ) : (
+                            <span
+                              data-undated-indicator="true"
+                              className="inline-flex items-center gap-1 font-medium"
+                            >
+                              <CalendarOff
+                                className="w-3.5 h-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{AR_STRINGS.tasks.list.undatedLabel}</span>
                             </span>
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {task.dueTime ?? AR_STRINGS.tasks.list.fullDayLabel}
-                          </span>
+                          )}
                           {task.estimatedMinutes !== undefined && (
                             <>
                               <span aria-hidden="true">·</span>
