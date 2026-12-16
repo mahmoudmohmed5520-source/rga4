@@ -1,0 +1,556 @@
+// @vitest-environment happy-dom
+import 'fake-indexeddb/auto';
+import {act} from 'react';
+import {createRoot, type Root} from 'react-dom/client';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  createLesson,
+  createSubject,
+  updateLessonStatus,
+} from '@/src/db/curriculumStore';
+import {db, initializeDatabase} from '@/src/db/database';
+import {AR_STRINGS} from '@/src/i18n/ar';
+import {TasksSection} from './TasksSection';
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
+
+function setNativeInputValue(
+  element: HTMLInputElement | HTMLSelectElement,
+  value: string,
+) {
+  const prototype =
+    element instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : HTMLInputElement.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+  descriptor?.set?.call(element, value);
+  element.dispatchEvent(new Event('input', {bubbles: true}));
+  element.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
+async function flushAsync(rounds = 8) {
+  for (let i = 0; i < rounds; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+}
+
+describe('اختبارات تكامل واجهة المهام والواجبات والامتحانات (TasksSection)', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let subjectId: string;
+  let lessonId: string;
+
+  beforeEach(async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers({
+      now: new Date('2026-12-16T10:00:00Z'),
+      toFake: ['Date'],
+    });
+
+    db.close();
+    await db.delete();
+    await initializeDatabase(db);
+
+    const sub = await createSubject({name: 'الفيزياء'}, db);
+    if (!sub.ok) throw new Error('تعذر إنشاء مادة الفيزياء للاختبار');
+    subjectId = sub.data.id;
+
+    const les = await createLesson(
+      {subjectId, title: 'قانون أوم'},
+      db,
+    );
+    if (!les.ok) throw new Error('تعذر إنشاء درس قانون أوم للاختبار');
+    lessonId = les.data.id;
+
+    const statusRes = await updateLessonStatus(
+      lessonId,
+      AR_STRINGS.curriculum.lessonStatuses.lectureWatched,
+      db,
+    );
+    if (!statusRes.ok) throw new Error('تعذر ضبط حالة الدرس الابتدائية');
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+    db.close();
+    await db.delete();
+  });
+
+  async function mountSection() {
+    await act(async () => {
+      root.render(<TasksSection />);
+    });
+    await flushAsync(10);
+  }
+
+  function findButtonByText(text: string, scope: ParentNode = container) {
+    return Array.from(scope.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.trim().includes(text),
+    );
+  }
+
+  function findExactButton(text: string, scope: ParentNode = container) {
+    return Array.from(scope.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === text,
+    );
+  }
+
+  async function addTaskViaForm(options: {
+    title: string;
+    type?: 'task' | 'homework' | 'exam';
+    selectSubject?: boolean;
+    selectLesson?: boolean;
+    dueDate?: string;
+    dueTime?: string;
+    estimatedMinutes?: string;
+  }) {
+    const titleInput =
+      container.querySelector<HTMLInputElement>('#task-title')!;
+    const form = titleInput.closest('form')!;
+
+    if (options.type) {
+      const typeBtn = findExactButton(AR_STRINGS.tasks.types[options.type], form);
+      expect(typeBtn).toBeDefined();
+      await act(async () => {
+        typeBtn!.click();
+      });
+    }
+
+    await act(async () => {
+      setNativeInputValue(titleInput, options.title);
+    });
+
+    if (options.selectSubject) {
+      const subjectSelect =
+        form.querySelector<HTMLSelectElement>('#task-subject')!;
+      await act(async () => {
+        setNativeInputValue(subjectSelect, subjectId);
+      });
+      await flushAsync(2);
+    }
+
+    if (options.selectLesson) {
+      const lessonSelect =
+        form.querySelector<HTMLSelectElement>('#task-lesson')!;
+      await act(async () => {
+        setNativeInputValue(lessonSelect, lessonId);
+      });
+    }
+
+    if (options.dueDate !== undefined) {
+      const dateInput = form.querySelector<HTMLInputElement>('#task-due-date')!;
+      await act(async () => {
+        setNativeInputValue(dateInput, options.dueDate!);
+      });
+    }
+
+    if (options.dueTime !== undefined) {
+      const timeInput = form.querySelector<HTMLInputElement>('#task-due-time')!;
+      await act(async () => {
+        setNativeInputValue(timeInput, options.dueTime!);
+      });
+    }
+
+    if (options.estimatedMinutes !== undefined) {
+      const estInput = form.querySelector<HTMLInputElement>(
+        '#task-estimated-minutes',
+      )!;
+      await act(async () => {
+        setNativeInputValue(estInput, options.estimatedMinutes!);
+      });
+    }
+
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    await flushAsync(10);
+  }
+
+  it('يستخدم DateOnlyInput دون أي <input type="date"> ويطبّع الأرقام العربية ويعطّل حقل الساعة عند مسح التاريخ', async () => {
+    await mountSection();
+
+    expect(container.querySelectorAll('input[type="date"]')).toHaveLength(0);
+
+    const dateInput =
+      container.querySelector<HTMLInputElement>('#task-due-date')!;
+    const timeInput =
+      container.querySelector<HTMLInputElement>('#task-due-time')!;
+    expect(dateInput.type).toBe('text');
+    expect(dateInput.getAttribute('dir')).toBe('ltr');
+    expect(dateInput.getAttribute('placeholder')).toBe('YYYY-MM-DD');
+    expect(dateInput.value).toBe('2026-12-16');
+    expect(timeInput.disabled).toBe(false);
+
+    await act(async () => {
+      setNativeInputValue(dateInput, '٢٠٢٦-١٢-٢٠');
+    });
+    expect(dateInput.value).toBe('2026-12-20');
+
+    await act(async () => {
+      setNativeInputValue(dateInput, '');
+    });
+    expect(timeInput.disabled).toBe(true);
+    expect(timeInput.value).toBe('');
+  });
+
+  it('يضيف مهمة مرتبطة بمادة ودرس وتظهر فورًا برسالة نجاح، ويعدّل التصفية المتعارضة تلقائيًا عند إضافة واجب جديد', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مذاكرة ملخص قانون أوم',
+      type: 'task',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+      estimatedMinutes: '30',
+    });
+
+    expect(container.textContent).toContain('مذاكرة ملخص قانون أوم');
+    expect(container.textContent).toContain('2026-12-16');
+    expect(container.textContent).toContain('الفيزياء');
+    expect(container.textContent).toContain('قانون أوم');
+
+    const stored = await db.tasks.toArray();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].subjectId).toBe(subjectId);
+    expect(stored[0].lessonId).toBe(lessonId);
+    expect(stored[0].dueTime).toBeUndefined();
+
+    // تفعيل تصفية "امتحان" لإخفاء المهمة الحالية
+    const typeFilter =
+      container.querySelector<HTMLSelectElement>('#filter-task-type')!;
+    await act(async () => {
+      setNativeInputValue(typeFilter, 'exam');
+    });
+    expect(container.querySelectorAll('[data-task-id]')).toHaveLength(0);
+
+    // إضافة "واجب" -> يجب إعادة ضبط بُعد النوع فقط ليظهر فورًا مع ذكر تعديل التصفية
+    await addTaskViaForm({
+      title: 'واجب المسائل المتنوعة',
+      type: 'homework',
+      dueDate: '2026-12-18',
+    });
+
+    expect(typeFilter.value).toBe('all');
+    expect(container.textContent).toContain('واجب المسائل المتنوعة');
+    expect(container.textContent).toContain('عُدّلت التصفية تلقائيًا');
+  });
+
+  it('يعدّل مهمة قائمة ويحفظ العنوان والساعة الجديدة في Dexie مع رسالة نجاح فورية', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'عنوان قديم للمهمة',
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    const editBtn = findExactButton(AR_STRINGS.tasks.list.editAction, card)!;
+    await act(async () => {
+      editBtn.click();
+    });
+    await flushAsync(4);
+
+    const titleInput =
+      container.querySelector<HTMLInputElement>('#task-title')!;
+    const timeInput =
+      container.querySelector<HTMLInputElement>('#task-due-time')!;
+    const form = titleInput.closest('form')!;
+    expect(titleInput.value).toBe('عنوان قديم للمهمة');
+
+    await act(async () => {
+      setNativeInputValue(titleInput, 'عنوان محدّث للمهمة');
+      setNativeInputValue(timeInput, '14:30');
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    await flushAsync(10);
+
+    expect(container.textContent).toContain('عنوان محدّث للمهمة');
+    expect(container.textContent).toContain('14:30');
+    expect(container.textContent).toContain('تم حفظ تعديل');
+
+    const stored = await db.tasks.toArray();
+    expect(stored[0].title).toBe('عنوان محدّث للمهمة');
+    expect(stored[0].dueTime).toBe('14:30');
+  });
+
+  it('يفتح نموذج المتابعة داخل بطاقة المهمة دون ترقية تلقائية إلى مكتمل ومتقن، ويتحقق من الوقت، ويحفظ performanceLogs', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'حل تدريبات قانون أوم',
+      type: 'homework',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+      estimatedMinutes: '40',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    const completeBtn = findButtonByText(
+      AR_STRINGS.tasks.list.completeAction,
+      card,
+    )!;
+
+    await act(async () => {
+      completeBtn.click();
+    });
+    await flushAsync(4);
+
+    expect(completeBtn.getAttribute('aria-expanded')).toBe('true');
+    const inlineForm = card.querySelector('form');
+    expect(inlineForm).not.toBeNull();
+
+    // التحقق أن حالة الدرس الافتراضية هي الحالية (تمت مشاهدة المحاضرة) وليست مكتمل ومتقن
+    const statusSelect = inlineForm!.querySelector<HTMLSelectElement>(
+      '[data-field="lesson-status-after"]',
+    )!;
+    expect(statusSelect.value).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.lectureWatched,
+    );
+    expect(statusSelect.value).not.toBe(
+      AR_STRINGS.curriculum.lessonStatuses.mastered,
+    );
+
+    // إرسال بدون إدخال الوقت الفعلي -> خطأ واضح role="alert"
+    await act(async () => {
+      inlineForm!.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(6);
+    expect(inlineForm!.querySelector('[role="alert"]')?.textContent).toContain(
+      AR_STRINGS.tasks.validation.actualMinutesInvalid,
+    );
+
+    // ملء الوقت الفعلي وحالة الدرس المختارة وأسئلة المتابعة
+    const minutesInput = inlineForm!.querySelector<HTMLInputElement>(
+      '[data-field="actual-minutes"]',
+    )!;
+    const unclearInput = inlineForm!.querySelector<HTMLInputElement>(
+      '[data-field="unclear-point"]',
+    )!;
+    await act(async () => {
+      setNativeInputValue(minutesInput, '42');
+      setNativeInputValue(
+        statusSelect,
+        AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+      );
+      inlineForm!
+        .querySelector<HTMLButtonElement>(
+          '[data-question="understood"][data-answer="yes"]',
+        )!
+        .click();
+      inlineForm!
+        .querySelector<HTMLButtonElement>(
+          '[data-question="solvedExercises"][data-answer="yes"]',
+        )!
+        .click();
+      inlineForm!
+        .querySelector<HTMLButtonElement>(
+          '[data-question="needsReview"][data-answer="yes"]',
+        )!
+        .click();
+      setNativeInputValue(unclearInput, 'المقاومة الداخلية');
+    });
+
+    await act(async () => {
+      inlineForm!.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(10);
+
+    const updatedCard = container.querySelector('[data-task-id]')!;
+    expect(updatedCard.getAttribute('data-task-status')).toBe('completed');
+
+    const updatedLesson = await db.lessons.get(lessonId);
+    expect(updatedLesson?.status).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+    expect(updatedLesson?.status).not.toBe(
+      AR_STRINGS.curriculum.lessonStatuses.mastered,
+    );
+
+    const logs = await db.performanceLogs.toArray();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      subjectId,
+      lessonId,
+      logDate: '2026-12-16',
+      actualMinutes: 42,
+      lessonStatusAfter: AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+      understood: true,
+      solvedExercises: true,
+      needsReview: true,
+      unclearPoint: 'المقاومة الداخلية',
+    });
+
+    const logsSection = container.querySelector(
+      '[data-section="performance-logs"]',
+    )!;
+    expect(logsSection.textContent).toContain('42');
+    expect(logsSection.textContent).toContain('المقاومة الداخلية');
+  });
+
+  it('يدعم تغيير حالة الدرس السريع وتأجيل المهمة وإعادتها للانتظار وبقاء البيانات بعد إعادة التحميل (F5)', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مراجعة سريعة لقانون أوم',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    const quickStatus = card.querySelector<HTMLSelectElement>('select')!;
+    await act(async () => {
+      setNativeInputValue(
+        quickStatus,
+        AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood,
+      );
+    });
+    await flushAsync(10);
+    expect((await db.lessons.get(lessonId))?.status).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood,
+    );
+
+    // تأجيل ثم إعادة للانتظار
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.deferAction, card)!.click();
+    });
+    await flushAsync(10);
+    expect(
+      container.querySelector('[data-task-id]')?.getAttribute('data-task-status'),
+    ).toBe('deferred');
+
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.tasks.list.reopenAction,
+        container.querySelector('[data-task-id]')!,
+      )!.click();
+    });
+    await flushAsync(10);
+    expect(
+      container.querySelector('[data-task-id]')?.getAttribute('data-task-status'),
+    ).toBe('pending');
+
+    // محاكاة F5: إزالة المكوّن وإعادة تركيبه
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    expect(container.textContent).toContain('مراجعة سريعة لقانون أوم');
+    expect(
+      container.querySelector('[data-task-id]')?.querySelector('select')?.value,
+    ).toBe(AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood);
+  });
+
+  it('يحذف مهمة بتأكيد مضمّن مع الإبقاء على سجل الأداء السابق محفوظًا بعنوان بديل واضح', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة ستُحذف بعد الإتمام',
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findButtonByText(AR_STRINGS.tasks.list.completeAction, card)!.click();
+    });
+    await flushAsync(4);
+    const inlineForm = card.querySelector('form')!;
+    await act(async () => {
+      setNativeInputValue(
+        inlineForm.querySelector<HTMLInputElement>(
+          '[data-field="actual-minutes"]',
+        )!,
+        '25',
+      );
+    });
+    await act(async () => {
+      inlineForm.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(10);
+
+    // فتح تأكيد الحذف ثم تأكيده
+    const completedCard = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.deleteAction, completedCard)!.click();
+    });
+    await flushAsync(4);
+    await act(async () => {
+      findExactButton(AR_STRINGS.common.confirmDelete, completedCard)!.click();
+    });
+    await flushAsync(10);
+
+    expect(await db.tasks.count()).toBe(0);
+    expect(await db.performanceLogs.count()).toBe(1);
+    const logsSection = container.querySelector(
+      '[data-section="performance-logs"]',
+    )!;
+    expect(logsSection.textContent).toContain(
+      AR_STRINGS.tasks.logs.deletedTaskFallback,
+    );
+    expect(logsSection.textContent).toContain('25');
+  });
+
+  it('لا يفشل بصمت: يعرض رسالة خطأ role="alert" عند فشل الإضافة أو فشل الحذف في IndexedDB', async () => {
+    await mountSection();
+
+    vi.spyOn(db.tasks, 'add').mockRejectedValueOnce(
+      new Error('Simulated add failure'),
+    );
+    await addTaskViaForm({
+      title: 'مهمة تفشل إضافتها',
+      dueDate: '2026-12-16',
+    });
+
+    const form = container.querySelector('#task-title')!.closest('form')!;
+    expect(form.querySelector('[role="alert"]')).not.toBeNull();
+    expect(await db.tasks.count()).toBe(0);
+
+    // إضافة ناجحة ثم محاكاة فشل الحذف
+    await addTaskViaForm({
+      title: 'مهمة يفشل حذفها',
+      dueDate: '2026-12-16',
+    });
+    const card = container.querySelector('[data-task-id]')!;
+    vi.spyOn(db.tasks, 'delete').mockRejectedValueOnce(
+      new Error('Simulated delete failure'),
+    );
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.deleteAction, card)!.click();
+    });
+    await flushAsync(4);
+    await act(async () => {
+      findExactButton(AR_STRINGS.common.confirmDelete, card)!.click();
+    });
+    await flushAsync(10);
+
+    const listAlert = container.querySelector('[role="alert"]');
+    expect(listAlert).not.toBeNull();
+    expect(listAlert?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(await db.tasks.count()).toBe(1);
+  });
+});

@@ -110,5 +110,113 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
     ).toBeGreaterThan(0);
     expect(AR_STRINGS.settings.themeDarkOption.trim().length).toBeGreaterThan(0);
     expect(AR_STRINGS.settings.themeLightOption.trim().length).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.settingsBannerLabel('Africa/Cairo').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.filters.showingCount(3, 3).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.filters.showingCount(1, 3).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list.estimatedMinutesLabel(45).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list.actualMinutesLabel(40).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list.lessonStatusAria('قانون أوم').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list.deleteWarning('حل تدريبات').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list.latestLogHint(30).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.list
+        .latestLogHint(30, 'تم حل التدريبات')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.followUp.heading('حل تدريبات').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.followUp.actualMinutesHint().trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.followUp.actualMinutesHint(45).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.followUp
+        .currentLessonStatusHint('لم يبدأ')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(AR_STRINGS.tasks.logs.countLabel(2).trim().length).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.logs.minutesBadge(42).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.logs
+        .lessonStatusBadge('تم حل التدريبات')
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.logs.answerYes('الفهم').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.logs.answerNo('الفهم').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .created('مهمة', 'مراجعة', 'الأربعاء 16 ديسمبر 2026', '2026-12-16', false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .created('واجب', 'مسائل', 'الأربعاء 16 ديسمبر 2026', '2026-12-16', true)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .updated('مراجعة', 'الأربعاء 16 ديسمبر 2026', '2026-12-16', false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .updated('مراجعة', 'الأربعاء 16 ديسمبر 2026', '2026-12-16', true)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .completed('مراجعة', 30, undefined, false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .completed('مراجعة', 30, 'تم حل التدريبات', true)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.deferred('مراجعة', false).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.deferred('مراجعة', true).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.reopened('مراجعة', false).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.reopened('مراجعة', true).trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices.deleted('مراجعة').trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .lessonStatusUpdated('قانون أوم', 'تمت المذاكرة والفهم')
+        .trim().length,
+    ).toBeGreaterThan(0);
   });
 });

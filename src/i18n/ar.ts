@@ -434,4 +434,222 @@ export const AR_STRINGS = {
       exceptionNotFound: 'الاستثناء المطلوب غير موجود.',
     },
   },
+  tasks: {
+    sectionTitle: 'إدارة المهام والواجبات والامتحانات',
+    sectionSubtitle:
+      'نظّم مهامك وواجباتك وامتحاناتك واربطها بالمواد والدروس، وسجّل متابعة الفهم والوقت الفعلي بعد إتمام كل مهمة.',
+    recordingOnlyBanner:
+      'ملاحظة المرحلة الأولى: الوقت الفعلي وإجابات المتابعة تُحفظ محليًا في جدول performanceLogs للتسجيل فقط، ولا تُستخدم في حساب الأولويات أو التخطيط الآن.',
+    pageLoading: 'جارٍ تحميل المهام وسجلات الأداء من قاعدة البيانات...',
+    settingsBannerLabel: (timeZone: string) =>
+      `المنطقة الزمنية المحفوظة للتحقق من المواعيد: ${timeZone}`,
+    summary: {
+      total: 'الإجمالي',
+      pending: 'قيد الانتظار',
+      completed: 'مكتملة',
+      deferred: 'مؤجلة',
+      exams: 'امتحانات',
+    },
+    types: {
+      task: 'مهمة',
+      homework: 'واجب',
+      exam: 'امتحان',
+    },
+    statuses: {
+      pending: 'قيد الانتظار',
+      completed: 'مكتملة',
+      deferred: 'مؤجلة',
+    },
+    dueStates: {
+      overdue: 'متأخرة عن الموعد',
+      today: 'موعدها اليوم',
+      upcoming: 'قادمة',
+      completed: 'منجزة',
+    },
+    form: {
+      addTitle: 'إضافة مهمة أو واجب أو امتحان',
+      editTitle: 'تعديل المهمة',
+      typeLabel: 'النوع',
+      titleLabel: 'عنوان المهمة / الواجب / الامتحان',
+      titlePlaceholder: 'مثال: حل تدريبات قانون أوم / امتحان الفصل الأول',
+      subjectLabel: 'المادة (اختياري)',
+      noSubjectOption: 'عامة (بدون مادة محددة)',
+      lessonLabel: 'الدرس المرتبط (اختياري)',
+      noLessonOption: 'بدون درس محدد',
+      selectSubjectFirstHint: 'اختر مادة أولًا لعرض دروسها وربط المهمة بدرس.',
+      noLessonsInSubjectHint: 'لا توجد دروس مسجلة في هذه المادة بعد.',
+      dueDateLabel: 'تاريخ الاستحقاق / الامتحان (YYYY-MM-DD)',
+      dueTimeLabel: 'الساعة (اختياري · HH:mm)',
+      estimatedMinutesLabel: 'الوقت التقديري (دقائق · اختياري)',
+      estimatedMinutesPlaceholder: 'مثال: 45',
+      notesLabel: 'ملاحظات (اختياري)',
+      notesPlaceholder: 'مثال: مراجعة الأمثلة المحلولة أولًا',
+      dateRuleHint:
+        'الأحداث اليومية تُحفظ كتاريخ فقط (YYYY-MM-DD)، ولا يُحفظ الوقت إلا إذا حددته مرتبطًا بالتاريخ.',
+      addButton: 'إضافة',
+      saveButton: 'حفظ التعديل',
+      cancelEditButton: 'إلغاء التعديل',
+    },
+    filters: {
+      heading: 'قائمة المهام والواجبات والامتحانات',
+      typeLabel: 'تصفية حسب النوع',
+      statusLabel: 'تصفية حسب الحالة',
+      subjectLabel: 'تصفية حسب المادة',
+      allTypes: 'كل الأنواع',
+      allStatuses: 'كل الحالات',
+      allSubjects: 'كل المواد',
+      clearFilters: 'مسح التصفية',
+      showingCount: (visible: number, total: number) =>
+        visible === total
+          ? `يعرض ${total} عنصر`
+          : `يعرض ${visible} من أصل ${total} عنصر`,
+    },
+    list: {
+      emptyTitle: 'لا توجد مهام أو واجبات أو امتحانات مسجلة بعد.',
+      emptySubtitle:
+        'ابدأ بإضافة أول مهمة أو واجب أو امتحان من النموذج لمتابعة الإنجاز وحالة الدروس.',
+      emptyCta: 'إضافة أول مهمة',
+      filteredEmptyTitle: 'لا توجد عناصر تطابق التصفية الحالية.',
+      filteredEmptyCta: 'عرض جميع المهام',
+      fullDayLabel: 'يوم كامل (بدون ساعة)',
+      estimatedMinutesLabel: (minutes: number) => `تقديري: ${minutes} دقيقة`,
+      actualMinutesLabel: (minutes: number) => `الوقت الفعلي: ${minutes} دقيقة`,
+      linkedLessonLabel: 'الدرس المرتبط:',
+      lessonStatusLabel: 'حالة الدرس (من الحالات السبع):',
+      lessonStatusAria: (lessonTitle: string) =>
+        `تغيير حالة درس ${lessonTitle}`,
+      deletedSubjectFallback: 'مادة محذوفة',
+      deletedLessonFallback: 'درس محذوف',
+      completeAction: 'إتمام وتسجيل المتابعة',
+      closeCompleteAction: 'إغلاق المتابعة',
+      deferAction: 'تأجيل',
+      reopenAction: 'إعادة للانتظار',
+      editAction: 'تعديل',
+      deleteAction: 'حذف',
+      deleteWarning: (title: string) =>
+        `هل تريد حذف «${title}»؟ (تبقى سجلات الأداء السابقة محفوظة في السجل).`,
+      latestLogHint: (minutes: number, statusAfter?: string) =>
+        statusAfter
+          ? `آخر تسجيل: ${minutes} دقيقة · حالة الدرس: ${statusAfter}`
+          : `آخر تسجيل: ${minutes} دقيقة`,
+    },
+    followUp: {
+      heading: (title: string) => `متابعة بعد إتمام: «${title}»`,
+      noAutoMasteryNote:
+        'لا ينتقل الدرس تلقائيًا إلى «مكتمل ومتقن» عند إتمام المهمة؛ اختر حالته الحقيقية بعد المذاكرة.',
+      actualMinutesLabel: 'الوقت الفعلي المستغرق (بالدقائق · مطلوب)',
+      actualMinutesPlaceholder: 'مثال: 40',
+      actualMinutesHint: (estimated?: number) =>
+        estimated !== undefined
+          ? `الوقت التقديري كان ${estimated} دقيقة — أدخل الوقت الفعلي الحقيقي.`
+          : 'أدخل الوقت الفعلي الحقيقي بالدقائق (من 1 إلى 1440).',
+      lessonStatusLabel: 'حالة الدرس بعد الإتمام (مطلوب)',
+      currentLessonStatusHint: (status: string) =>
+        `الحالة الحالية للدرس: ${status}`,
+      questionsLegend: 'أسئلة المتابعة المختصرة (اختيارية)',
+      yes: 'نعم',
+      no: 'لا',
+      questions: {
+        understood: 'هل فهمت الدرس؟',
+        neededReexplanation: 'هل احتجت إلى إعادة الشرح؟',
+        wroteNotes: 'هل كتبت الملاحظات؟',
+        solvedExercises: 'هل حللت التدريبات؟',
+        unclearPoint: 'هل توجد نقطة غير واضحة؟',
+        unclearPointPlaceholder:
+          'اكتب النقطة غير الواضحة إن وجدت (مثال: مسألة المقاومة الداخلية)',
+        needsReview: 'هل تحتاج إلى مراجعة؟',
+      },
+      recordingOnlyHint:
+        'تُحفظ هذه البيانات محليًا في جدول performanceLogs للتسجيل فقط في المرحلة الأولى.',
+      confirmButton: 'تأكيد الإتمام وحفظ المتابعة',
+    },
+    logs: {
+      heading: 'سجل ذاكرة الأداء (performanceLogs)',
+      subtitle:
+        'سجلات الوقت الفعلي وحالة الدرس وأسئلة المتابعة المحفوظة محليًا (للعرض والتسجيل فقط دون استخدام في التخطيط الآن).',
+      empty: 'لا توجد سجلات أداء محفوظة بعد. تظهر هنا فور إتمام أول مهمة.',
+      countLabel: (count: number) => `${count} سجل محفوظ`,
+      deletedTaskFallback: 'مهمة محذوفة',
+      minutesBadge: (minutes: number) => `${minutes} دقيقة فعلية`,
+      lessonStatusBadge: (status: string) => `الحالة: ${status}`,
+      answerYes: (label: string) => `${label}: نعم`,
+      answerNo: (label: string) => `${label}: لا`,
+      unclearPointLabel: 'نقطة غير واضحة:',
+      shortLabels: {
+        understood: 'الفهم',
+        neededReexplanation: 'إعادة شرح',
+        wroteNotes: 'الملاحظات',
+        solvedExercises: 'التدريبات',
+        needsReview: 'مراجعة',
+      },
+    },
+    notices: {
+      created: (
+        typeLabel: string,
+        title: string,
+        arabicDate: string,
+        isoDate: string,
+        filtersAdjusted: boolean,
+      ) =>
+        filtersAdjusted
+          ? `تمت إضافة ${typeLabel} «${title}» ليوم ${arabicDate} (${isoDate})، وعُدّلت التصفية تلقائيًا لإظهاره فورًا.`
+          : `تمت إضافة ${typeLabel} «${title}» ليوم ${arabicDate} (${isoDate}).`,
+      updated: (
+        title: string,
+        arabicDate: string,
+        isoDate: string,
+        filtersAdjusted: boolean,
+      ) =>
+        filtersAdjusted
+          ? `تم حفظ تعديل «${title}» (${arabicDate} · ${isoDate})، وعُدّلت التصفية تلقائيًا لإظهاره.`
+          : `تم حفظ تعديل «${title}» (${arabicDate} · ${isoDate}).`,
+      completed: (
+        title: string,
+        actualMinutes: number,
+        lessonStatusAfter: string | undefined,
+        filtersAdjusted: boolean,
+      ) => {
+        const base = lessonStatusAfter
+          ? `تم إتمام «${title}» وتسجيل ${actualMinutes} دقيقة في سجل الأداء، وتحديث حالة الدرس إلى «${lessonStatusAfter}».`
+          : `تم إتمام «${title}» وتسجيل ${actualMinutes} دقيقة في سجل الأداء.`;
+        return filtersAdjusted
+          ? `${base} عُدّلت التصفية لإبقاء المهمة ظاهرة.`
+          : base;
+      },
+      deferred: (title: string, filtersAdjusted: boolean) =>
+        filtersAdjusted
+          ? `تم تأجيل «${title}»، وعُدّلت التصفية لإبقائه ظاهرًا.`
+          : `تم تأجيل «${title}».`,
+      reopened: (title: string, filtersAdjusted: boolean) =>
+        filtersAdjusted
+          ? `تمت إعادة «${title}» إلى قائمة الانتظار، وعُدّلت التصفية لإبقائه ظاهرًا.`
+          : `تمت إعادة «${title}» إلى قائمة الانتظار.`,
+      deleted: (title: string) => `تم حذف «${title}».`,
+      lessonStatusUpdated: (lessonTitle: string, status: string) =>
+        `تم تحديث حالة درس «${lessonTitle}» إلى «${status}».`,
+      actionFailedGeneric:
+        'تعذّر إتمام الإجراء في قاعدة البيانات المحلية. حاول مرة أخرى.',
+    },
+    validation: {
+      titleRequired: 'يرجى إدخال عنوان المهمة أو الواجب أو الامتحان.',
+      invalidType: 'نوع العنصر غير صالح (المعتمد: مهمة، واجب، امتحان).',
+      invalidStatus: 'حالة المهمة غير صالحة.',
+      subjectNotFound: 'المادة المحددة غير موجودة.',
+      lessonNotFound: 'الدرس المحدد غير موجود.',
+      lessonSubjectMismatch: 'الدرس المختار لا يتبع المادة المحددة.',
+      dueDateRequired: 'يرجى إدخال تاريخ الاستحقاق بصيغة YYYY-MM-DD.',
+      invalidDueDate: 'صيغة التاريخ غير صالحة (المتوقع YYYY-MM-DD).',
+      timeWithoutDate: 'لا يمكن تحديد ساعة دون تحديد تاريخ صالح.',
+      invalidDueTime: 'صيغة الساعة غير صالحة (المتوقع HH:mm مثل 16:30).',
+      nonExistentDstTime:
+        'الوقت المحدد غير موجود في هذا اليوم بسبب انتقال التوقيت الصيفي.',
+      invalidEstimatedMinutes:
+        'الوقت التقديري يجب أن يكون عددًا صحيحًا بين 1 و600 دقيقة.',
+      taskNotFound: 'المهمة المطلوبة غير موجودة.',
+      actualMinutesInvalid:
+        'الوقت الفعلي يجب أن يكون عددًا صحيحًا بين 1 و1440 دقيقة.',
+      lessonStatusRequired: 'يرجى اختيار حالة الدرس المرتبط بعد إتمام المهمة.',
+      invalidLessonStatus: 'حالة الدرس المختارة غير معتمدة.',
+    },
+  },
 } as const;

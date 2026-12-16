@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {AppShell} from '@/src/components/AppShell';
 import {CurriculumSection} from '@/src/components/CurriculumSection';
+import {TasksSection} from '@/src/components/TasksSection';
 import {WeeklyScheduleSection} from '@/src/components/WeeklyScheduleSection';
 import {
   initializeDatabase,
@@ -869,6 +870,8 @@ export default function App() {
             <WeeklyScheduleSection />
           )}
         </div>
+      ) : activeSection === 'tasks' ? (
+        <TasksSection />
       ) : activeSection === 'settings' ? (
         <SettingsStorageOverview
           theme={theme}
