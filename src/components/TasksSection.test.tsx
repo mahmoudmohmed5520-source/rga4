@@ -553,4 +553,131 @@ describe('اختبارات تكامل واجهة المهام والواجبات
     expect(listAlert?.textContent?.trim().length).toBeGreaterThan(0);
     expect(await db.tasks.count()).toBe(1);
   });
+
+  it('يعرض بطاقة «اقتراح البدء الآن» بسبب عربي من سطر واحد، ويبدّل الجلسة الحالية فقط دون تسجيل تقصير أو تعديل القاعدة', async () => {
+    await mountSection();
+
+    // اليوم في الاختبار 2026-12-16 -> امتحان الفيزياء 2026-12-18 بعد يومين
+    await addTaskViaForm({
+      title: 'واجب خفيف للأسبوع القادم',
+      type: 'homework',
+      dueDate: '2026-12-22',
+    });
+    await addTaskViaForm({
+      title: 'امتحان الفيزياء',
+      type: 'exam',
+      selectSubject: true,
+      dueDate: '2026-12-18',
+    });
+
+    const prioritySection = container.querySelector(
+      '[data-section="priority-focus"]',
+    )!;
+    expect(prioritySection).not.toBeNull();
+
+    const currentSlot = prioritySection.querySelector(
+      '[data-priority-slot="current"]',
+    )!;
+    const nextSlot = prioritySection.querySelector(
+      '[data-priority-slot="next"]',
+    )!;
+    expect(currentSlot.textContent).toContain('امتحان الفيزياء');
+    expect(
+      currentSlot.querySelector('[data-priority-reason="current"]')?.textContent,
+    ).toBe('لأن امتحان الفيزياء بعد يومين.');
+    expect(nextSlot.textContent).toContain('واجب خفيف للأسبوع القادم');
+
+    // الضغط على «سأبدأ بالمهمة التالية»
+    const swapBtn = findExactButton(
+      AR_STRINGS.planning.swapToNextButton,
+      prioritySection,
+    )!;
+    expect(swapBtn).toBeDefined();
+    await act(async () => {
+      swapBtn.click();
+    });
+    await flushAsync(4);
+
+    expect(
+      prioritySection.querySelector('[data-priority-slot="current"]')
+        ?.textContent,
+    ).toContain('واجب خفيف للأسبوع القادم');
+    expect(
+      prioritySection.querySelector('[data-priority-slot="next"]')?.textContent,
+    ).toContain('امتحان الفيزياء');
+    expect(prioritySection.querySelector('[role="status"]')?.textContent).toContain(
+      'واجب خفيف للأسبوع القادم',
+    );
+
+    // لم يُسجّل أي تأجيل أو سجل أداء في IndexedDB
+    const storedTasks = await db.tasks.toArray();
+    expect(storedTasks.every((t) => (t.deferCount ?? 0) === 0)).toBe(true);
+    expect(await db.performanceLogs.count()).toBe(0);
+
+    // زر «العودة للترتيب المقترح» يعيد الترتيب فورًا
+    const restoreBtn = findExactButton(
+      AR_STRINGS.planning.restoreSuggestedButton,
+      prioritySection,
+    )!;
+    await act(async () => {
+      restoreBtn.click();
+    });
+    await flushAsync(4);
+    expect(
+      prioritySection.querySelector('[data-priority-slot="current"]')
+        ?.textContent,
+    ).toContain('امتحان الفيزياء');
+
+    // تبديل ثم محاكاة F5 (إزالة المكوّن وإعادة تركيبه) -> يعود للترتيب المقترح تلقائيًا
+    await act(async () => {
+      findExactButton(
+        AR_STRINGS.planning.swapToNextButton,
+        prioritySection,
+      )!.click();
+    });
+    await flushAsync(4);
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+
+    expect(
+      container.querySelector(
+        '[data-section="priority-focus"] [data-priority-slot="current"]',
+      )?.textContent,
+    ).toContain('امتحان الفيزياء');
+  });
+
+  it('يزيد عدّاد التأجيل تلقائيًا ويعرض «تأجلت مرتين» بعد التأجيل ثم الإعادة ثم التأجيل', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة مؤجلة متكررة',
+      dueDate: '2026-12-16',
+    });
+
+    const getCard = () => container.querySelector('[data-task-id]')!;
+
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.deferAction, getCard())!.click();
+    });
+    await flushAsync(8);
+    expect(getCard().textContent).toContain('تأجلت مرة');
+
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.reopenAction, getCard())!.click();
+    });
+    await flushAsync(8);
+
+    await act(async () => {
+      findExactButton(AR_STRINGS.tasks.list.deferAction, getCard())!.click();
+    });
+    await flushAsync(8);
+    expect(getCard().textContent).toContain('تأجلت مرتين');
+
+    const [saved] = await db.tasks.toArray();
+    expect(saved.deferCount).toBe(2);
+  });
 });

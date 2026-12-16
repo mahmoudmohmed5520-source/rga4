@@ -21,6 +21,7 @@ import {
   readThemeSettingFromDatabase,
   Rga3Database,
   saveThemeSettingInDatabase,
+  SCHEMA_VERSION,
 } from './database';
 import {
   createRecurringClass,
@@ -55,7 +56,7 @@ describe('اختبار التكامل مع قاعدة Dexie حقيقية (fake-i
 
     const initResult = await initializeDatabase(testDb);
     expect(initResult.ok).toBe(true);
-    expect(initResult.schemaVersion).toBe(1);
+    expect(initResult.schemaVersion).toBe(SCHEMA_VERSION);
     expect(initResult.tableNames).toHaveLength(9);
 
     // قراءة الإعدادات المحفوظة فعليًا من appSettings
@@ -101,7 +102,7 @@ describe('اختبار التكامل مع قاعدة Dexie حقيقية (fake-i
       testDb,
     );
 
-    expect(snapshot.schemaVersion).toBe(1);
+    expect(snapshot.schemaVersion).toBe(SCHEMA_VERSION);
     expect(snapshot.tableCount).toBe(9);
     expect(snapshot.exportedCairoDate).toBe('2026-12-15');
     expect(snapshot.tables.subjects).toHaveLength(1);

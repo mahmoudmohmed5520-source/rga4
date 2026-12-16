@@ -342,12 +342,22 @@ export async function updateLesson(
     return {ok: false, errors: validation.errors};
   }
 
+  const preservedPrerequisites =
+    input.prerequisiteLessonIds !== undefined
+      ? validation.value.prerequisiteLessonIds?.filter((id) => id !== lessonId)
+      : current.prerequisiteLessonIds;
+
   const updated: LessonRecord = {
     ...current,
     subjectId: validation.value.subjectId,
     unitId: validation.value.unitId,
     title: validation.value.title,
     status: validation.value.status,
+    importance: validation.value.importance,
+    prerequisiteLessonIds:
+      preservedPrerequisites && preservedPrerequisites.length > 0
+        ? preservedPrerequisites
+        : undefined,
     targetDate: validation.value.targetDate,
     targetTime: validation.value.targetTime,
     estimatedMinutes: validation.value.estimatedMinutes,

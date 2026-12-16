@@ -7,6 +7,7 @@ import {
   type PerformanceLogRecord,
   type Rga3Database,
   type StoredCalendarSettingsReadout,
+  type StudentProfileRecord,
   type SubjectRecord,
   type TaskRecord,
 } from '@/src/db/database';
@@ -41,6 +42,7 @@ function createTaskEntityId(prefix: string): string {
 }
 
 export interface TasksSnapshot {
+  profile: StudentProfileRecord | null;
   subjects: SubjectRecord[];
   lessons: LessonRecord[];
   tasks: TaskRecord[];
@@ -56,8 +58,9 @@ export async function loadTasksSnapshot(
   await database.open();
   await ensureDefaultAppSettings(database);
 
-  const [subjects, lessons, tasks, rawLogs, calendarSettingsFromDb] =
+  const [profile, subjects, lessons, tasks, rawLogs, calendarSettingsFromDb] =
     await Promise.all([
+      database.studentProfile.get('default'),
       database.subjects.orderBy('createdAt').toArray(),
       database.lessons.toArray(),
       database.tasks.toArray(),
@@ -70,6 +73,7 @@ export async function loadTasksSnapshot(
   );
 
   return {
+    profile: profile ?? null,
     subjects,
     lessons,
     tasks,
@@ -104,6 +108,7 @@ export async function createTask(
     id: createTaskEntityId('tsk'),
     ...validation.value,
     status: 'pending',
+    deferCount: 0,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -177,9 +182,21 @@ export async function updateTaskStatus(
   }
 
   const timestamp = now.toISOString();
+  const baseDeferCount =
+    typeof current.deferCount === 'number'
+      ? current.deferCount
+      : current.status === 'deferred'
+        ? 1
+        : 0;
+  const nextDeferCount =
+    status === 'deferred' && current.status !== 'deferred'
+      ? baseDeferCount + 1
+      : baseDeferCount;
+
   const updated: TaskRecord = {
     ...current,
     status,
+    deferCount: nextDeferCount,
     completedAt: status === 'completed' ? (current.completedAt ?? timestamp) : undefined,
     updatedAt: timestamp,
   };

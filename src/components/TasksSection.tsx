@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import {PerformanceLogsList} from '@/src/components/PerformanceLogsList';
+import {PriorityFocusCard} from '@/src/components/PriorityFocusCard';
 import {TaskCompletionForm} from '@/src/components/TaskCompletionForm';
 import {TaskForm} from '@/src/components/TaskForm';
 import {
@@ -25,6 +26,7 @@ import {
   type LessonRecord,
   type LessonStatus,
   type PerformanceLogRecord,
+  type StudentProfileRecord,
   type SubjectRecord,
   type TaskRecord,
 } from '@/src/db/database';
@@ -44,6 +46,7 @@ import {
   getCairoTodayDateOnly,
   type StandardWeekdayIndex,
 } from '@/src/domain/cairoCalendar';
+import {buildPriorityPlan} from '@/src/domain/planning';
 import {
   computeTasksSummary,
   DEFAULT_TASK_FILTERS,
@@ -138,6 +141,8 @@ function toErrorMessage(error: unknown): string {
 
 export function TasksSection() {
   const [loading, setLoading] = useState(true);
+  const [studentProfile, setStudentProfile] =
+    useState<StudentProfileRecord | null>(null);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lessons, setLessons] = useState<LessonRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -148,6 +153,11 @@ export function TasksSection() {
   const [weekStartDay, setWeekStartDay] = useState<StandardWeekdayIndex>(
     DEFAULT_WEEK_START_DAY,
   );
+  // اختيار الجلسة الحالية فقط لتبديل المهمة الحالية بالتالية دون الحفظ في القاعدة
+  const [preferredCurrentTaskId, setPreferredCurrentTaskId] = useState<
+    string | null
+  >(null);
+  const [priorityNotice, setPriorityNotice] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<TaskFilterState>(DEFAULT_TASK_FILTERS);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
@@ -182,6 +192,7 @@ export function TasksSection() {
   const applySnapshot = (
     snapshot: Awaited<ReturnType<typeof loadTasksSnapshot>>,
   ) => {
+    setStudentProfile(snapshot.profile);
     setSubjects(snapshot.subjects);
     setLessons(snapshot.lessons);
     setTasks(snapshot.tasks);
@@ -246,6 +257,43 @@ export function TasksSection() {
   }, [performanceLogs]);
 
   const summary = useMemo(() => computeTasksSummary(tasks), [tasks]);
+
+  const priorityPlan = useMemo(
+    () =>
+      buildPriorityPlan({
+        tasks,
+        subjects,
+        lessons,
+        today: todayDate,
+        timeZone,
+        weekStartDay,
+        weeklyGoalHours: studentProfile?.weeklyGoalHours,
+        preferredCurrentTaskId,
+      }),
+    [
+      tasks,
+      subjects,
+      lessons,
+      todayDate,
+      timeZone,
+      weekStartDay,
+      studentProfile?.weeklyGoalHours,
+      preferredCurrentTaskId,
+    ],
+  );
+
+  const handleSwapToNext = () => {
+    if (!priorityPlan.nextTask) return;
+    setPreferredCurrentTaskId(priorityPlan.nextTask.task.id);
+    setPriorityNotice(
+      AR_STRINGS.planning.swapNotice(priorityPlan.nextTask.task.title),
+    );
+  };
+
+  const handleRestoreSuggested = () => {
+    setPreferredCurrentTaskId(null);
+    setPriorityNotice(AR_STRINGS.planning.restoreNotice);
+  };
 
   const visibleTasks = useMemo(
     () => sortTasksForDisplay(filterTasks(tasks, filters)),
@@ -510,6 +558,13 @@ export function TasksSection() {
           </div>
         </dl>
       </section>
+
+      <PriorityFocusCard
+        plan={priorityPlan}
+        notice={priorityNotice}
+        onSwapToNext={handleSwapToNext}
+        onRestoreSuggested={handleRestoreSuggested}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* عمود النموذج المستقل */}
@@ -807,6 +862,16 @@ export function TasksSection() {
                               <span aria-hidden="true">·</span>
                               <span className="text-[var(--text-primary)] font-medium">
                                 {subjectName}
+                              </span>
+                            </>
+                          )}
+                          {(task.deferCount ?? 0) > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[var(--status-warning)] font-medium">
+                                {AR_STRINGS.tasks.list.deferCountLabel(
+                                  task.deferCount!,
+                                )}
                               </span>
                             </>
                           )}

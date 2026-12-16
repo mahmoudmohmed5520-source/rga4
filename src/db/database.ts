@@ -8,7 +8,10 @@ import {
   type TimeOnlyString,
 } from '@/src/domain/cairoCalendar';
 import {
+  DEFAULT_LESSON_IMPORTANCE,
+  LESSON_IMPORTANCES,
   LESSON_STATUSES,
+  type LessonImportance,
   type LessonRecord,
   type LessonStatus,
   type StudentProfileRecord,
@@ -28,8 +31,11 @@ import {
 import {AR_STRINGS} from '@/src/i18n/ar';
 
 export {
+  DEFAULT_LESSON_IMPORTANCE,
+  LESSON_IMPORTANCES,
   LESSON_STATUSES,
   type ClassExceptionRecord,
+  type LessonImportance,
   type LessonRecord,
   type LessonStatus,
   type RecurringClassRecord,
@@ -40,7 +46,7 @@ export {
 
 export const APP_OFFICIAL_NAME = AR_STRINGS.app.name;
 export const DATABASE_NAME = 'rga3_database';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const APP_SETTING_KEYS = {
   timeZone: 'timeZone',
@@ -71,6 +77,7 @@ export interface TaskRecord {
   dueDate: DateOnlyString;
   dueTime?: TimeOnlyString;
   status: 'pending' | 'completed' | 'deferred';
+  deferCount?: number;
   isExtra?: boolean;
   estimatedMinutes?: number;
   priorityOrder?: number;
@@ -120,8 +127,8 @@ export class Rga3Database extends Dexie {
 
   constructor(name: string = DATABASE_NAME) {
     super(name);
-    // ترقية الإصدارات مستقبلًا (المهمة 2/المرحلة 2 البطاقات، المرحلة 4 جلسات التركيز) تتم بإضافة version(N)
-    this.version(SCHEMA_VERSION).stores({
+    // الإصدار 1: يُحفظ كما هو لضمان الترقية السلسة لبيانات المستخدمين الحاليين
+    this.version(1).stores({
       studentProfile: 'id',
       subjects: 'id, name, createdAt',
       units: 'id, subjectId, order, [subjectId+order]',
@@ -132,6 +139,39 @@ export class Rga3Database extends Dexie {
       performanceLogs: 'id, subjectId, lessonId, taskId, logDate, createdAt',
       appSettings: 'key',
     });
+
+    // الإصدار 2 (المهمة 8أ): إضافة فهرس أهمية الدرس وحقل prerequisiteLessonIds الاختياري وعدّاد التأجيل التلقائي
+    this.version(SCHEMA_VERSION)
+      .stores({
+        studentProfile: 'id',
+        subjects: 'id, name, createdAt',
+        units: 'id, subjectId, order, [subjectId+order]',
+        lessons: 'id, subjectId, unitId, status, targetDate, importance',
+        recurringClasses: 'id, subjectId, *daysOfWeek',
+        classExceptions: 'id, recurringClassId, originalDate, overrideDate, type',
+        tasks: 'id, subjectId, lessonId, type, status, dueDate, priorityOrder',
+        performanceLogs: 'id, subjectId, lessonId, taskId, logDate, createdAt',
+        appSettings: 'key',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('lessons')
+          .toCollection()
+          .modify((lesson: LessonRecord) => {
+            if (!lesson.importance) {
+              lesson.importance = DEFAULT_LESSON_IMPORTANCE;
+            }
+          });
+
+        await tx
+          .table('tasks')
+          .toCollection()
+          .modify((task: TaskRecord) => {
+            if (typeof task.deferCount !== 'number') {
+              task.deferCount = task.status === 'deferred' ? 1 : 0;
+            }
+          });
+      });
   }
 }
 

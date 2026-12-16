@@ -21,6 +21,16 @@ export type LessonStatus = (typeof LESSON_STATUSES)[number];
 export const DEFAULT_LESSON_STATUS: LessonStatus =
   AR_STRINGS.curriculum.lessonStatuses.notStarted;
 
+export const LESSON_IMPORTANCES = ['normal', 'important', 'light'] as const;
+export type LessonImportance = (typeof LESSON_IMPORTANCES)[number];
+export const DEFAULT_LESSON_IMPORTANCE: LessonImportance = 'normal';
+
+export function isValidLessonImportance(
+  value: string,
+): value is LessonImportance {
+  return (LESSON_IMPORTANCES as readonly string[]).includes(value);
+}
+
 export type SubjectDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface StudentProfileRecord {
@@ -57,6 +67,8 @@ export interface LessonRecord {
   unitId?: string;
   title: string;
   status: LessonStatus;
+  importance?: LessonImportance;
+  prerequisiteLessonIds?: string[];
   targetDate?: DateOnlyString;
   targetTime?: TimeOnlyString;
   estimatedMinutes?: number;
@@ -248,6 +260,8 @@ export interface LessonInput {
   unitId?: string;
   title: string;
   status?: LessonStatus;
+  importance?: LessonImportance;
+  prerequisiteLessonIds?: string[];
   targetDate?: string;
   targetTime?: string;
   estimatedMinutes?: number;
@@ -259,6 +273,8 @@ export interface NormalizedLessonInput {
   unitId?: string;
   title: string;
   status: LessonStatus;
+  importance: LessonImportance;
+  prerequisiteLessonIds?: string[];
   targetDate?: DateOnlyString;
   targetTime?: TimeOnlyString;
   estimatedMinutes?: number;
@@ -281,6 +297,7 @@ export function validateLessonInput(
   const targetTimeRaw = input.targetTime?.trim() || undefined;
   const notes = input.notes?.trim() || undefined;
   const status = input.status ?? DEFAULT_LESSON_STATUS;
+  const importance = input.importance ?? DEFAULT_LESSON_IMPORTANCE;
 
   const subjectExists = existingSubjects.some(
     (subject) => subject.id === input.subjectId,
@@ -304,6 +321,10 @@ export function validateLessonInput(
 
   if (!isValidLessonStatus(status)) {
     errors.push(AR_STRINGS.curriculum.validation.invalidLessonStatus);
+  }
+
+  if (!isValidLessonImportance(importance)) {
+    errors.push(AR_STRINGS.curriculum.validation.invalidLessonImportance);
   }
 
   let validatedDate: DateOnlyString | undefined;
@@ -339,6 +360,16 @@ export function validateLessonInput(
     return {ok: false, errors};
   }
 
+  const normalizedPrerequisites = input.prerequisiteLessonIds
+    ? Array.from(
+        new Set(
+          input.prerequisiteLessonIds
+            .map((id) => id.trim())
+            .filter((id) => id.length > 0),
+        ),
+      )
+    : undefined;
+
   return {
     ok: true,
     value: {
@@ -346,6 +377,11 @@ export function validateLessonInput(
       unitId,
       title,
       status,
+      importance,
+      prerequisiteLessonIds:
+        normalizedPrerequisites && normalizedPrerequisites.length > 0
+          ? normalizedPrerequisites
+          : undefined,
       targetDate: validatedDate,
       targetTime: validatedTime,
       estimatedMinutes: input.estimatedMinutes,

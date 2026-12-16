@@ -31,8 +31,11 @@ import {
 } from '@/src/db/curriculumStore';
 import {
   computeSubjectProgress,
+  DEFAULT_LESSON_IMPORTANCE,
   DEFAULT_LESSON_STATUS,
+  LESSON_IMPORTANCES,
   LESSON_STATUSES,
+  type LessonImportance,
   type LessonRecord,
   type LessonStatus,
   type StudentProfileRecord,
@@ -136,6 +139,9 @@ export function CurriculumSection() {
   const [lessonUnitId, setLessonUnitId] = useState('');
   const [lessonStatus, setLessonStatus] =
     useState<LessonStatus>(DEFAULT_LESSON_STATUS);
+  const [lessonImportance, setLessonImportance] = useState<LessonImportance>(
+    DEFAULT_LESSON_IMPORTANCE,
+  );
   const [lessonTargetDate, setLessonTargetDate] = useState('');
   const [lessonTargetTime, setLessonTargetTime] = useState('');
   const [lessonEstimatedMinutes, setLessonEstimatedMinutes] = useState('');
@@ -384,6 +390,7 @@ export function CurriculumSection() {
     setLessonTitle('');
     setLessonUnitId('');
     setLessonStatus(DEFAULT_LESSON_STATUS);
+    setLessonImportance(DEFAULT_LESSON_IMPORTANCE);
     setLessonTargetDate('');
     setLessonTargetTime('');
     setLessonEstimatedMinutes('');
@@ -407,6 +414,7 @@ export function CurriculumSection() {
       unitId: lessonUnitId || undefined,
       title: lessonTitle,
       status: lessonStatus,
+      importance: lessonImportance,
       targetDate: lessonTargetDate || undefined,
       targetTime: lessonTargetDate && lessonTargetTime ? lessonTargetTime : undefined,
       estimatedMinutes: estimated,
@@ -432,6 +440,7 @@ export function CurriculumSection() {
     setLessonTitle(lesson.title);
     setLessonUnitId(lesson.unitId ?? '');
     setLessonStatus(lesson.status);
+    setLessonImportance(lesson.importance ?? DEFAULT_LESSON_IMPORTANCE);
     setLessonTargetDate(lesson.targetDate ?? '');
     setLessonTargetTime(lesson.targetTime ?? '');
     setLessonEstimatedMinutes(
@@ -1285,6 +1294,29 @@ export function CurriculumSection() {
 
                     <div className="space-y-2">
                       <label
+                        htmlFor="lesson-importance"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
+                      >
+                        {AR_STRINGS.curriculum.lessonImportanceLabel}
+                      </label>
+                      <select
+                        id="lesson-importance"
+                        value={lessonImportance}
+                        onChange={(e) =>
+                          setLessonImportance(e.target.value as LessonImportance)
+                        }
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm"
+                      >
+                        {LESSON_IMPORTANCES.map((importanceOption) => (
+                          <option key={importanceOption} value={importanceOption}>
+                            {AR_STRINGS.curriculum.importanceLabels[importanceOption]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label
                         htmlFor="lesson-estimated-minutes"
                         className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
@@ -1443,6 +1475,17 @@ export function CurriculumSection() {
                                       ? `#${unit.order} ${unit.title}`
                                       : AR_STRINGS.curriculum.lessonNoUnitOption}
                                   </span>
+                                  {lesson.importance &&
+                                    lesson.importance !== DEFAULT_LESSON_IMPORTANCE && (
+                                      <span className="text-[var(--accent-brand)] font-medium">
+                                        ·{' '}
+                                        {
+                                          AR_STRINGS.curriculum.importanceLabels[
+                                            lesson.importance
+                                          ]
+                                        }
+                                      </span>
+                                    )}
                                   {lesson.targetDate && (
                                     <span dir="ltr">
                                       · {lesson.targetDate}

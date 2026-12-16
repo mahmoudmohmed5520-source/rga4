@@ -272,6 +272,12 @@ export const AR_STRINGS = {
     lessonUnitLabel: 'الوحدة (اختياري)',
     lessonNoUnitOption: 'درس عام بدون وحدة محددة',
     lessonStatusLabel: 'حالة الدرس',
+    lessonImportanceLabel: 'أهمية الدرس',
+    importanceLabels: {
+      normal: 'عادي',
+      important: 'مهم',
+      light: 'خفيف',
+    },
     lessonTargetDateLabel: 'التاريخ المستهدف (اختياري · YYYY-MM-DD)',
     lessonTargetTimeLabel: 'الساعة (اختياري · HH:mm)',
     lessonEstimatedMinutesLabel: 'الوقت التقديري (دقائق · اختياري)',
@@ -315,6 +321,8 @@ export const AR_STRINGS = {
       unitSubjectMismatch: 'الوحدة المختارة لا تتبع المادة المحددة.',
       lessonTitleRequired: 'يرجى إدخال اسم الدرس.',
       invalidLessonStatus: 'حالة الدرس المختارة غير معتمدة.',
+      invalidLessonImportance:
+        'أهمية الدرس المختارة غير صالحة (المعتمد: عادي، مهم، خفيف).',
       invalidTargetDate: 'صيغة التاريخ المستهدف غير صالحة (المتوقع YYYY-MM-DD).',
       invalidTargetTime: 'صيغة الوقت غير صالحة (المتوقع HH:mm).',
       timeWithoutDate: 'لا يمكن تحديد ساعة للدرس دون تحديد التاريخ المستهدف.',
@@ -515,6 +523,12 @@ export const AR_STRINGS = {
       estimatedMinutesLabel: (minutes: number) => `تقديري: ${minutes} دقيقة`,
       actualMinutesLabel: (minutes: number) => `الوقت الفعلي: ${minutes} دقيقة`,
       linkedLessonLabel: 'الدرس المرتبط:',
+      deferCountLabel: (count: number) =>
+        count === 1
+          ? 'تأجلت مرة'
+          : count === 2
+            ? 'تأجلت مرتين'
+            : `تأجلت ${count} مرات`,
       lessonStatusLabel: 'حالة الدرس (من الحالات السبع):',
       lessonStatusAria: (lessonTitle: string) =>
         `تغيير حالة درس ${lessonTitle}`,
@@ -650,6 +664,81 @@ export const AR_STRINGS = {
         'الوقت الفعلي يجب أن يكون عددًا صحيحًا بين 1 و1440 دقيقة.',
       lessonStatusRequired: 'يرجى اختيار حالة الدرس المرتبط بعد إتمام المهمة.',
       invalidLessonStatus: 'حالة الدرس المختارة غير معتمدة.',
+    },
+  },
+  planning: {
+    cardHeading: 'اقتراح البدء الآن',
+    cardSubtitle: 'ترتيب مقترح لمساعدتك على التركيز — يمكنك تغييره في أي وقت دون أي تقصير.',
+    emptyTitle: 'لا توجد مهام غير مكتملة حاليًا.',
+    emptySubtitle: 'أضف أول مهمة أو واجب أو امتحان من النموذج، وسيقترح التطبيق لك المهمة الحالية والتالية تلقائيًا.',
+    currentLabel: 'المهمة الحالية',
+    nextLabel: 'المهمة التالية',
+    noNextTask: 'لا توجد مهمة تالية بعد هذه المهمة.',
+    scoreBadge: (score: number, maxScore: number) => `${score} من ${maxScore}`,
+    urgentExamBadge: 'امتحان قريب (خلال 3 أيام)',
+    manualSwapBadge: 'اختيارك لهذه الجلسة — دون أي تقصير',
+    swapToNextButton: 'سأبدأ بالمهمة التالية',
+    restoreSuggestedButton: 'العودة للترتيب المقترح',
+    swapNotice: (title: string) =>
+      `تم تقديم «${title}» لهذه الجلسة فقط دون تسجيل أي تقصير.`,
+    restoreNotice: 'تمت العودة إلى الترتيب المقترح حسب الأولوية.',
+    prerequisiteBlockedNote: (lessonTitle: string) =>
+      `ملاحظة: يعتمد على درس «${lessonTitle}» الذي لم ينتهِ بعد.`,
+    backlogLevels: {
+      calm: 'التراكم: هادئ',
+      mild: 'تراكم بسيط',
+      attention: 'تراكم يحتاج انتباهًا',
+    },
+    backlogSummaryDetail: (overdue: number, deferredOften: number) => {
+      const parts: string[] = [];
+      if (overdue > 0) {
+        parts.push(
+          overdue === 1
+            ? 'مهمة واحدة متأخرة'
+            : overdue === 2
+              ? 'مهمتان متأخرتان'
+              : `${overdue} مهام متأخرة`,
+        );
+      }
+      if (deferredOften > 0) {
+        parts.push(
+          deferredOften === 1
+            ? 'مهمة مؤجلة مرتين فأكثر'
+            : `${deferredOften} مهام مؤجلة مرتين فأكثر`,
+        );
+      }
+      return parts.join(' · ');
+    },
+    reasons: {
+      urgentExamOverdue: (name: string) =>
+        `لأن موعد امتحان ${name} قد مرّ ويحتاج إنهاءً فوريًا.`,
+      urgentExamToday: (name: string) => `لأن امتحان ${name} اليوم.`,
+      urgentExamTomorrow: (name: string) => `لأن امتحان ${name} غدًا.`,
+      urgentExamInTwoDays: (name: string) => `لأن امتحان ${name} بعد يومين.`,
+      urgentExamInThreeDays: (name: string) => `لأن امتحان ${name} بعد 3 أيام.`,
+      upcomingExamDays: (name: string, days: number) =>
+        days === 1
+          ? `لأن امتحان ${name} غدًا.`
+          : days === 2
+            ? `لأن امتحان ${name} بعد يومين.`
+            : `لأن امتحان ${name} بعد ${days} أيام.`,
+      prerequisitePromoted: (nextLessonTitle: string) =>
+        `لأنه درس أساسي يفتح عليه درس «${nextLessonTitle}».`,
+      prerequisiteUnlocks: 'لأنه درس أساسي يفتح عليه درس لاحق مرتبط به.',
+      overdueWithHighBacklog: (subjectOverdueCount: number) =>
+        `لأنها متأخرة والمادة عليها ${subjectOverdueCount} مهام متأخرة.`,
+      overdueSingle: 'لأنها متأخرة عن موعدها.',
+      dueToday: 'لأن موعدها اليوم.',
+      deferredThreeOrMore: (count: number) =>
+        `لأنها تأجلت ${count} مرات وتحتاج إنهاءها الآن.`,
+      deferredTwice: 'لأنها تأجلت مرتين حتى لا تتراكم أكثر.',
+      deferredOnce: 'لأنها مؤجلة من قبل.',
+      subjectNotStarted: (subjectName: string) =>
+        `لأنك لم تبدأ أي درس في مادة «${subjectName}» بعد.`,
+      importantTask: 'لأن أهميتها مرتفعة بين مهامك الحالية.',
+      weeklyGoal: 'لأنها تساعدك على إتمام هدفك الأسبوعي.',
+      undated: 'مهمة بدون تاريخ محدد، وتأتي بعد المهام المؤرخة.',
+      defaultHighest: 'لأنها الأعلى أولوية بين مهامك الحالية.',
     },
   },
 } as const;

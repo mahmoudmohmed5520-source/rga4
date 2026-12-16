@@ -218,5 +218,35 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
         .lessonStatusUpdated('قانون أوم', 'تمت المذاكرة والفهم')
         .trim().length,
     ).toBeGreaterThan(0);
+
+    // نصوص ودوال المهمة 8أ (الأولويات وعدّاد التأجيل)
+    expect(AR_STRINGS.tasks.list.deferCountLabel(1)).toBe('تأجلت مرة');
+    expect(AR_STRINGS.tasks.list.deferCountLabel(2)).toBe('تأجلت مرتين');
+    expect(AR_STRINGS.tasks.list.deferCountLabel(3)).toContain('3');
+
+    const planningFormatters = [
+      AR_STRINGS.planning.scoreBadge(49, 100),
+      AR_STRINGS.planning.swapNotice('واجب العربي'),
+      AR_STRINGS.planning.prerequisiteBlockedNote('التيار الكهربي'),
+      AR_STRINGS.planning.backlogSummaryDetail(1, 0),
+      AR_STRINGS.planning.backlogSummaryDetail(2, 1),
+      AR_STRINGS.planning.backlogSummaryDetail(3, 2),
+      AR_STRINGS.planning.reasons.urgentExamOverdue('الفيزياء'),
+      AR_STRINGS.planning.reasons.urgentExamToday('الفيزياء'),
+      AR_STRINGS.planning.reasons.urgentExamTomorrow('الفيزياء'),
+      AR_STRINGS.planning.reasons.urgentExamInTwoDays('الفيزياء'),
+      AR_STRINGS.planning.reasons.urgentExamInThreeDays('الفيزياء'),
+      AR_STRINGS.planning.reasons.upcomingExamDays('التاريخ', 1),
+      AR_STRINGS.planning.reasons.upcomingExamDays('التاريخ', 2),
+      AR_STRINGS.planning.reasons.upcomingExamDays('التاريخ', 6),
+      AR_STRINGS.planning.reasons.prerequisitePromoted('الدوائر المغلقة'),
+      AR_STRINGS.planning.reasons.overdueWithHighBacklog(3),
+      AR_STRINGS.planning.reasons.deferredThreeOrMore(3),
+      AR_STRINGS.planning.reasons.subjectNotStarted('الكيمياء'),
+    ];
+    for (const text of planningFormatters) {
+      expect(text.trim().length).toBeGreaterThan(0);
+    }
+    expect(AR_STRINGS.planning.backlogSummaryDetail(0, 0)).toBe('');
   });
 });
