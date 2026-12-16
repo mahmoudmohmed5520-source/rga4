@@ -150,7 +150,7 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
     ).toBeGreaterThan(0);
     expect(
       AR_STRINGS.tasks.followUp
-        .currentLessonStatusHint('لم يبدأ')
+        .currentLessonStatusHint('قانون أوم', 'لم يبدأ')
         .trim().length,
     ).toBeGreaterThan(0);
     expect(AR_STRINGS.tasks.logs.countLabel(2).trim().length).toBeGreaterThan(0);
@@ -190,12 +190,22 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
     ).toBeGreaterThan(0);
     expect(
       AR_STRINGS.tasks.notices
-        .completed('مراجعة', 30, undefined, false)
+        .completed('مراجعة', 30, {kind: 'unlinked'}, false)
         .trim().length,
     ).toBeGreaterThan(0);
     expect(
       AR_STRINGS.tasks.notices
-        .completed('مراجعة', 30, 'تم حل التدريبات', true)
+        .completed('مراجعة', 30, {kind: 'deleted'}, false)
+        .trim().length,
+    ).toBeGreaterThan(0);
+    expect(
+      AR_STRINGS.tasks.notices
+        .completed(
+          'مراجعة',
+          30,
+          {kind: 'updated', lessonTitle: 'قانون أوم', status: 'تم حل التدريبات'},
+          true,
+        )
         .trim().length,
     ).toBeGreaterThan(0);
     expect(

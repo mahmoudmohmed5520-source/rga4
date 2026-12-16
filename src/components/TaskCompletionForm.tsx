@@ -13,6 +13,7 @@ export interface TaskCompletionFormProps {
   formId: string;
   task: TaskRecord;
   linkedLesson: LessonRecord | null;
+  hasDeletedLesson?: boolean;
   errors: readonly string[];
   submitting: boolean;
   onSubmit: (input: PostCompletionInput) => Promise<void>;
@@ -81,6 +82,7 @@ export function TaskCompletionForm({
   formId,
   task,
   linkedLesson,
+  hasDeletedLesson = false,
   errors,
   submitting,
   onSubmit,
@@ -89,6 +91,8 @@ export function TaskCompletionForm({
 }: TaskCompletionFormProps) {
   const formRef = useRef<HTMLFormElement | null>(null);
   const minutesInputRef = useRef<HTMLInputElement | null>(null);
+  const hasEditedLessonStatusRef = useRef(false);
+  const lastLinkedLessonIdRef = useRef<string | null>(linkedLesson?.id ?? null);
 
   const [actualMinutes, setActualMinutes] = useState('');
   const [lessonStatusAfter, setLessonStatusAfter] = useState<LessonStatus | ''>(
@@ -111,6 +115,19 @@ export function TaskCompletionForm({
     formRef.current?.scrollIntoView?.({block: 'nearest'});
     minutesInputRef.current?.focus?.();
   }, [task.id]);
+
+  useEffect(() => {
+    const nextLessonId = linkedLesson?.id ?? null;
+    if (nextLessonId !== lastLinkedLessonIdRef.current) {
+      lastLinkedLessonIdRef.current = nextLessonId;
+      hasEditedLessonStatusRef.current = false;
+      setLessonStatusAfter(linkedLesson ? linkedLesson.status : '');
+      return;
+    }
+    if (linkedLesson && !hasEditedLessonStatusRef.current) {
+      setLessonStatusAfter(linkedLesson.status);
+    }
+  }, [linkedLesson?.id, linkedLesson?.status, task.id]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -189,7 +206,7 @@ export function TaskCompletionForm({
           </p>
         </div>
 
-        {linkedLesson && (
+        {linkedLesson ? (
           <div className="space-y-1.5">
             <label
               htmlFor={`${formId}-lesson-status`}
@@ -202,6 +219,7 @@ export function TaskCompletionForm({
               data-field="lesson-status-after"
               value={lessonStatusAfter}
               onChange={(event) => {
+                hasEditedLessonStatusRef.current = true;
                 setLessonStatusAfter(event.target.value as LessonStatus);
                 onClearErrors();
               }}
@@ -215,8 +233,24 @@ export function TaskCompletionForm({
             </select>
             <p className="text-xs text-[var(--text-secondary)]">
               {AR_STRINGS.tasks.followUp.currentLessonStatusHint(
+                linkedLesson.title,
                 linkedLesson.status,
               )}
+            </p>
+          </div>
+        ) : (
+          <div
+            data-field="no-linked-lesson-note"
+            className="rga-surface-muted p-3 flex items-start gap-2 self-start sm:mt-6"
+          >
+            <Info
+              className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-brand)]"
+              aria-hidden="true"
+            />
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {hasDeletedLesson
+                ? AR_STRINGS.tasks.followUp.deletedLinkedLessonNote
+                : AR_STRINGS.tasks.followUp.noLinkedLessonNote}
             </p>
           </div>
         )}

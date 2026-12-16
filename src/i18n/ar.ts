@@ -539,6 +539,8 @@ export const AR_STRINGS = {
       lessonStatusLabel: 'حالة الدرس (من الحالات السبع):',
       lessonStatusAria: (lessonTitle: string) =>
         `تغيير حالة درس ${lessonTitle}`,
+      lessonStatusDisabledWhileCompletingHint:
+        'يُحدَّد تغيير حالة الدرس من نموذج المتابعة المفتوح أدناه.',
       deletedSubjectFallback: 'مادة محذوفة',
       deletedLessonFallback: 'درس محذوف',
       completeAction: 'إتمام وتسجيل المتابعة',
@@ -565,8 +567,12 @@ export const AR_STRINGS = {
           ? `الوقت التقديري كان ${estimated} دقيقة — أدخل الوقت الفعلي الحقيقي.`
           : 'أدخل الوقت الفعلي الحقيقي بالدقائق (من 1 إلى 1440).',
       lessonStatusLabel: 'حالة الدرس بعد الإتمام (مطلوب)',
-      currentLessonStatusHint: (status: string) =>
-        `الحالة الحالية للدرس: ${status}`,
+      currentLessonStatusHint: (lessonTitle: string, status: string) =>
+        `الدرس: «${lessonTitle}» · الحالة الحالية: ${status}`,
+      noLinkedLessonNote:
+        'هذه المهمة غير مرتبطة بدرس؛ لن تتغير حالة أي درس عند حفظ المتابعة.',
+      deletedLinkedLessonNote:
+        'الدرس المرتبط بهذه المهمة محذوف؛ لن تتغير حالة أي درس عند حفظ المتابعة.',
       questionsLegend: 'أسئلة المتابعة المختصرة (اختيارية)',
       yes: 'نعم',
       no: 'لا',
@@ -639,12 +645,18 @@ export const AR_STRINGS = {
       completed: (
         title: string,
         actualMinutes: number,
-        lessonStatusAfter: string | undefined,
+        lessonOutcome:
+          | {kind: 'updated'; lessonTitle: string; status: string}
+          | {kind: 'unlinked'}
+          | {kind: 'deleted'},
         filtersAdjusted: boolean,
       ) => {
-        const base = lessonStatusAfter
-          ? `تم إتمام «${title}» وتسجيل ${actualMinutes} دقيقة في سجل الأداء، وتحديث حالة الدرس إلى «${lessonStatusAfter}».`
-          : `تم إتمام «${title}» وتسجيل ${actualMinutes} دقيقة في سجل الأداء.`;
+        const base =
+          lessonOutcome.kind === 'updated'
+            ? `تم حفظ المتابعة وتحديث حالة الدرس إلى: ${lessonOutcome.status} (درس «${lessonOutcome.lessonTitle}» · «${title}» · ${actualMinutes} دقيقة في سجل الأداء).`
+            : lessonOutcome.kind === 'deleted'
+              ? `تم حفظ المتابعة لـ «${title}» (${actualMinutes} دقيقة في سجل الأداء)، ولم تتغير حالة أي درس لأن الدرس المرتبط محذوف.`
+              : `تم حفظ المتابعة لـ «${title}» (${actualMinutes} دقيقة في سجل الأداء)، ولم تتغير حالة أي درس لأن هذه المهمة غير مرتبطة بدرس.`;
         return filtersAdjusted
           ? `${base} عُدّلت التصفية لإبقاء المهمة ظاهرة.`
           : base;

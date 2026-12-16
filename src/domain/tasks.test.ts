@@ -397,6 +397,19 @@ describe('وحدة منطق المهام والواجبات والامتحانا
       expect(validWithoutLesson.value.lessonStatusAfter).toBeUndefined();
       expect(validWithoutLesson.value.unclearPoint).toBeUndefined();
     }
+
+    // عند عدم وجود درس مرتبط (أو حذفه قبل الحفظ) لا تُحفظ حالة درس وهمية
+    const unlinkedWithStaleStatus = validatePostCompletionInput(
+      {
+        actualMinutes: 35,
+        lessonStatusAfter: AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+      },
+      false,
+    );
+    expect(unlinkedWithStaleStatus.ok).toBe(true);
+    if (unlinkedWithStaleStatus.ok) {
+      expect(unlinkedWithStaleStatus.value.lessonStatusAfter).toBeUndefined();
+    }
   });
 
   it('ترتب المهام زمنيًا بسيطًا للعرض وتصفيها وتكشف العنصر بإلغاء الأبعاد المتعارضة فقط', () => {

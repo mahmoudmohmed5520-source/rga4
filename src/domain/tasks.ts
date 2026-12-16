@@ -248,12 +248,9 @@ export function validatePostCompletionInput(
     } else {
       validatedLessonStatus = input.lessonStatusAfter;
     }
-  } else if (input.lessonStatusAfter !== undefined) {
-    if (!isValidLessonStatus(input.lessonStatusAfter)) {
-      errors.push(AR_STRINGS.tasks.validation.invalidLessonStatus);
-    } else {
-      validatedLessonStatus = input.lessonStatusAfter;
-    }
+  } else {
+    // عند عدم وجود درس مرتبط (أو عند حذفه قبل الحفظ)، لا تُسجَّل حالة درس وهمية في سجل الأداء
+    validatedLessonStatus = undefined;
   }
 
   if (errors.length > 0) {

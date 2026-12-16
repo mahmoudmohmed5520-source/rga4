@@ -8,8 +8,16 @@ import {
   createSubject,
   updateLessonStatus,
 } from '@/src/db/curriculumStore';
-import {APP_SETTING_KEYS, db, initializeDatabase} from '@/src/db/database';
+import {
+  APP_SETTING_KEYS,
+  db,
+  initializeDatabase,
+  type LessonRecord,
+  type TaskRecord,
+} from '@/src/db/database';
 import {AR_STRINGS} from '@/src/i18n/ar';
+import {CurriculumSection} from './CurriculumSection';
+import {TaskCompletionForm} from './TaskCompletionForm';
 import {TasksSection} from './TasksSection';
 
 declare global {
@@ -1222,5 +1230,338 @@ describe('اختبارات تكامل واجهة المهام والواجبات
     expect(container.querySelector('[data-section="reschedule-undo"]')).toBeNull();
     const task = (await db.tasks.toArray())[0];
     expect(task.dueDate).toBe('2026-12-14');
+  });
+
+  it('يزامن حالة الدرس داخل نموذج المتابعة عند تغيّرها أثناء فتحه ويعطّل القائمة السريعة المنافسة في البطاقة', async () => {
+    const nowIso = '2026-12-16T10:00:00.000Z';
+    const sampleTask: TaskRecord = {
+      id: 'tsk_sync',
+      title: 'حل تدريبات تأثير دوبلر',
+      type: 'homework',
+      status: 'pending',
+      subjectId,
+      lessonId: 'les_doppler',
+      dueDate: '2026-12-16',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    const initialLesson: LessonRecord = {
+      id: 'les_doppler',
+      subjectId,
+      title: 'تأثير دوبلر',
+      status: AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    await act(async () => {
+      root.render(
+        <TaskCompletionForm
+          formId="sync-test-form"
+          task={sampleTask}
+          linkedLesson={initialLesson}
+          errors={[]}
+          submitting={false}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+          onClearErrors={() => {}}
+        />,
+      );
+    });
+
+    // تغيّر حالة الدرس خارجيًا أثناء بقاء النموذج مفتوحًا
+    const updatedLessonProp: LessonRecord = {
+      ...initialLesson,
+      status: AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    };
+    await act(async () => {
+      root.render(
+        <TaskCompletionForm
+          formId="sync-test-form"
+          task={sampleTask}
+          linkedLesson={updatedLessonProp}
+          errors={[]}
+          submitting={false}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+          onClearErrors={() => {}}
+        />,
+      );
+    });
+
+    const form = container.querySelector<HTMLFormElement>('#sync-test-form')!;
+    const statusSelect = form.querySelector<HTMLSelectElement>(
+      '[data-field="lesson-status-after"]',
+    )!;
+    expect(statusSelect.value).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+
+    await act(async () => {
+      setNativeInputValue(
+        form.querySelector<HTMLInputElement>('[data-field="actual-minutes"]')!,
+        '35',
+      );
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].lessonStatusAfter).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+
+    // عند فتح النموذج على مهمة درسها محذوف مسبقًا -> إخفاء القائمة وإظهار تنبيه الحذف، وعند ربط درس جديد -> تهيئة حالته
+    await act(async () => {
+      root.render(
+        <TaskCompletionForm
+          formId="sync-test-form"
+          task={sampleTask}
+          linkedLesson={null}
+          hasDeletedLesson
+          errors={[]}
+          submitting={false}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+          onClearErrors={() => {}}
+        />,
+      );
+    });
+    expect(form.querySelector('[data-field="lesson-status-after"]')).toBeNull();
+    expect(form.textContent).toContain(
+      AR_STRINGS.tasks.followUp.deletedLinkedLessonNote,
+    );
+
+    await act(async () => {
+      root.render(
+        <TaskCompletionForm
+          formId="sync-test-form"
+          task={sampleTask}
+          linkedLesson={initialLesson}
+          errors={[]}
+          submitting={false}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+          onClearErrors={() => {}}
+        />,
+      );
+    });
+    expect(
+      form.querySelector<HTMLSelectElement>('[data-field="lesson-status-after"]')
+        ?.value,
+    ).toBe(AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood);
+
+    // داخل TasksSection: تعطيل القائمة السريعة في البطاقة أثناء فتح نموذج المتابعة لمنع التضارب
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mountSection();
+    await addTaskViaForm({
+      title: 'حل تدريبات تأثير دوبلر',
+      type: 'homework',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findButtonByText(AR_STRINGS.tasks.list.completeAction, card)!.click();
+    });
+    await flushAsync(4);
+
+    const quickSelect = card.querySelector<HTMLSelectElement>(
+      `select[aria-label="${AR_STRINGS.tasks.list.lessonStatusAria('قانون أوم')}"]`,
+    )!;
+    expect(quickSelect.disabled).toBe(true);
+  });
+
+  it('يحدّث حالة الدرس المرتبط من «تمت المذاكرة والفهم» إلى «تم حل التدريبات» ويظهرها بالاسم في الإشعار وفي قسم المواد والدروس', async () => {
+    await updateLessonStatus(
+      lessonId,
+      AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood,
+      db,
+    );
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'حل تدريبات تأثير دوبلر',
+      type: 'homework',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findButtonByText(AR_STRINGS.tasks.list.completeAction, card)!.click();
+    });
+    await flushAsync(4);
+
+    const inlineForm = card.querySelector('form')!;
+    const statusSelect = inlineForm.querySelector<HTMLSelectElement>(
+      '[data-field="lesson-status-after"]',
+    )!;
+    expect(statusSelect.value).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.studiedAndUnderstood,
+    );
+
+    await act(async () => {
+      setNativeInputValue(
+        inlineForm.querySelector<HTMLInputElement>(
+          '[data-field="actual-minutes"]',
+        )!,
+        '35',
+      );
+      setNativeInputValue(
+        statusSelect,
+        AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+      );
+    });
+    await act(async () => {
+      inlineForm.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(10);
+
+    expect((await db.lessons.get(lessonId))?.status).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+
+    const updatedCard = container.querySelector('[data-task-id]')!;
+    const quickSelect = updatedCard.querySelector<HTMLSelectElement>(
+      `select[aria-label="${AR_STRINGS.tasks.list.lessonStatusAria('قانون أوم')}"]`,
+    )!;
+    expect(quickSelect.value).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+
+    const listNotice = container.querySelector('[data-list-notice="true"]');
+    expect(listNotice?.getAttribute('role')).toBe('status');
+    expect(listNotice?.textContent).toContain(
+      `تم حفظ المتابعة وتحديث حالة الدرس إلى: ${AR_STRINGS.curriculum.lessonStatuses.exercisesSolved}`,
+    );
+    expect(listNotice?.textContent).toContain('قانون أوم');
+
+    // الانتقال إلى قسم المواد والدروس والتحقق من ظهور الحالة الجديدة فورًا
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<CurriculumSection />);
+    });
+    await flushAsync(10);
+
+    const curriculumSelect = container.querySelector<HTMLSelectElement>(
+      `select[aria-label="${AR_STRINGS.curriculum.lessonStatusLabel}: قانون أوم"]`,
+    )!;
+    expect(curriculumSelect).not.toBeNull();
+    expect(curriculumSelect.value).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
+  });
+
+  it('يخفي قائمة حالة الدرس للمهمة غير المرتبطة ويعرض جملة واضحة داخل النموذج وفي رسالة النجاح', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة عامة غير مرتبطة',
+      type: 'task',
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findButtonByText(AR_STRINGS.tasks.list.completeAction, card)!.click();
+    });
+    await flushAsync(4);
+
+    const inlineForm = card.querySelector('form')!;
+    expect(
+      inlineForm.querySelector('[data-field="lesson-status-after"]'),
+    ).toBeNull();
+    expect(inlineForm.textContent).toContain('هذه المهمة غير مرتبطة بدرس');
+
+    await act(async () => {
+      setNativeInputValue(
+        inlineForm.querySelector<HTMLInputElement>(
+          '[data-field="actual-minutes"]',
+        )!,
+        '35',
+      );
+    });
+    await act(async () => {
+      inlineForm.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(10);
+
+    const listNotice = container.querySelector('[data-list-notice="true"]');
+    expect(listNotice?.textContent).toContain('غير مرتبطة بدرس');
+    expect((await db.lessons.get(lessonId))?.status).toBe(
+      AR_STRINGS.curriculum.lessonStatuses.lectureWatched,
+    );
+    const logs = await db.performanceLogs.toArray();
+    expect(logs[0].lessonStatusAfter).toBeUndefined();
+  });
+
+  it('لا يدّعي تحديث حالة الدرس في رسالة النجاح أو سجل الأداء إذا حُذف الدرس قبل حفظ المتابعة', async () => {
+    await mountSection();
+
+    await addTaskViaForm({
+      title: 'مهمة حُذف درسها',
+      type: 'homework',
+      selectSubject: true,
+      selectLesson: true,
+      dueDate: '2026-12-16',
+    });
+
+    const card = container.querySelector('[data-task-id]')!;
+    await act(async () => {
+      findButtonByText(AR_STRINGS.tasks.list.completeAction, card)!.click();
+    });
+    await flushAsync(4);
+
+    const inlineForm = card.querySelector('form')!;
+    await act(async () => {
+      setNativeInputValue(
+        inlineForm.querySelector<HTMLInputElement>(
+          '[data-field="actual-minutes"]',
+        )!,
+        '35',
+      );
+      setNativeInputValue(
+        inlineForm.querySelector<HTMLSelectElement>(
+          '[data-field="lesson-status-after"]',
+        )!,
+        AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+      );
+    });
+
+    // حذف الدرس من القاعدة قبل الضغط على تأكيد الإتمام
+    await db.lessons.delete(lessonId);
+
+    await act(async () => {
+      inlineForm.dispatchEvent(
+        new Event('submit', {bubbles: true, cancelable: true}),
+      );
+    });
+    await flushAsync(10);
+
+    const logs = await db.performanceLogs.toArray();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].actualMinutes).toBe(35);
+    expect(logs[0].lessonStatusAfter).toBeUndefined();
+
+    const listNotice = container.querySelector('[data-list-notice="true"]');
+    expect(listNotice?.textContent).toContain('محذوف');
+    expect(listNotice?.textContent).not.toContain(
+      AR_STRINGS.curriculum.lessonStatuses.exercisesSolved,
+    );
   });
 });

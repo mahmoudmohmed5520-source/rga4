@@ -296,7 +296,7 @@ export async function completeTaskWithFollowUp(
         taskId: task.id,
         logDate: getCairoTodayDateOnly(now, activeTimeZone),
         actualMinutes: validation.value.actualMinutes,
-        lessonStatusAfter: validation.value.lessonStatusAfter,
+        lessonStatusAfter: updatedLesson ? updatedLesson.status : undefined,
         understood: validation.value.understood,
         neededReexplanation: validation.value.neededReexplanation,
         wroteNotes: validation.value.wroteNotes,

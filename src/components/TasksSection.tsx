@@ -207,6 +207,7 @@ export function TasksSection() {
   const [listError, setListError] = useState<string | null>(null);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const listNoticeRef = useRef<HTMLDivElement | null>(null);
 
   const scrollToTask = (taskId: string) => {
     if (typeof requestAnimationFrame !== 'function') return;
@@ -214,6 +215,13 @@ export function TasksSection() {
       document
         .querySelector(`[data-task-id="${taskId}"]`)
         ?.scrollIntoView?.({block: 'nearest'});
+    });
+  };
+
+  const scrollToListNotice = () => {
+    if (typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => {
+      listNoticeRef.current?.scrollIntoView?.({block: 'nearest'});
     });
   };
 
@@ -477,7 +485,7 @@ export function TasksSection() {
     [tasks, filters],
   );
 
-  const revealTask = (task: TaskRecord): boolean => {
+  const revealTask = (task: TaskRecord, scroll = true): boolean => {
     const {filters: nextFilters, filtersAdjusted} = resolveFiltersToRevealTask(
       filters,
       task,
@@ -486,7 +494,9 @@ export function TasksSection() {
       setFilters(nextFilters);
     }
     setHighlightedTaskId(task.id);
-    scrollToTask(task.id);
+    if (scroll) {
+      scrollToTask(task.id);
+    }
     return filtersAdjusted;
   };
 
@@ -564,17 +574,27 @@ export function TasksSection() {
       }
 
       await refreshAll();
-      const {task: updatedTask, performanceLog} = result.data;
+      const {task: updatedTask, performanceLog, updatedLesson} = result.data;
       setCompletingTaskId(null);
-      const filtersAdjusted = revealTask(updatedTask);
+      const filtersAdjusted = revealTask(updatedTask, false);
+      const lessonOutcome = updatedLesson
+        ? {
+            kind: 'updated' as const,
+            lessonTitle: updatedLesson.title,
+            status: updatedLesson.status,
+          }
+        : updatedTask.lessonId
+          ? {kind: 'deleted' as const}
+          : {kind: 'unlinked' as const};
       setListNotice(
         AR_STRINGS.tasks.notices.completed(
           updatedTask.title,
           performanceLog.actualMinutes,
-          performanceLog.lessonStatusAfter,
+          lessonOutcome,
           filtersAdjusted,
         ),
       );
+      scrollToListNotice();
     } catch (error) {
       setCompletionErrors([toErrorMessage(error)]);
     } finally {
@@ -1021,16 +1041,18 @@ export function TasksSection() {
             )}
 
             {listNotice && (
-              <p
+              <div
+                ref={listNoticeRef}
                 role="status"
-                className="text-xs sm:text-sm font-medium text-[var(--status-success)] flex items-start gap-2"
+                data-list-notice="true"
+                className="rga-surface-muted border-[var(--status-success-border)] p-4 text-xs sm:text-sm font-medium text-[var(--status-success)] flex items-start gap-2"
               >
                 <CheckCircle2
                   className="w-4 h-4 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <span>{listNotice}</span>
-              </p>
+              </div>
             )}
 
             {listError && (
@@ -1215,14 +1237,22 @@ export function TasksSection() {
                               aria-label={AR_STRINGS.tasks.list.lessonStatusAria(
                                 linkedLesson.title,
                               )}
+                              data-field="quick-lesson-status"
                               value={linkedLesson.status}
+                              disabled={isCompleting}
+                              title={
+                                isCompleting
+                                  ? AR_STRINGS.tasks.list
+                                      .lessonStatusDisabledWhileCompletingHint
+                                  : undefined
+                              }
                               onChange={(event) =>
                                 void handleQuickLessonStatusChange(
                                   linkedLesson,
                                   event.target.value as LessonStatus,
                                 )
                               }
-                              className="rga-input min-h-9 px-2.5 py-1 text-xs"
+                              className="rga-input min-h-9 px-2.5 py-1 text-xs disabled:opacity-55 disabled:cursor-not-allowed"
                             >
                               {LESSON_STATUSES.map((statusOption) => (
                                 <option key={statusOption} value={statusOption}>
@@ -1230,6 +1260,14 @@ export function TasksSection() {
                                 </option>
                               ))}
                             </select>
+                            {isCompleting && (
+                              <span className="text-xs text-[var(--text-secondary)]">
+                                {
+                                  AR_STRINGS.tasks.list
+                                    .lessonStatusDisabledWhileCompletingHint
+                                }
+                              </span>
+                            )}
                           </div>
                         ) : hasDeletedLesson ? (
                           <p className="text-xs text-[var(--text-secondary)]">
@@ -1385,9 +1423,11 @@ export function TasksSection() {
 
                       {isCompleting && (
                         <TaskCompletionForm
+                          key={task.id}
                           formId={completeFormId}
                           task={task}
                           linkedLesson={linkedLesson}
+                          hasDeletedLesson={hasDeletedLesson}
                           errors={completionErrors}
                           submitting={completionSubmitting}
                           onSubmit={(input) => handleCompleteSubmit(task, input)}
