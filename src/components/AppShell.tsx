@@ -22,7 +22,10 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const SECTION_ICONS: Record<Phase1SectionId, React.ComponentType<{className?: string}>> = {
+const SECTION_ICONS: Record<
+  Phase1SectionId,
+  React.ComponentType<{className?: string}>
+> = {
   home: Home,
   plan: Compass,
   subjects: BookOpen,
@@ -69,23 +72,23 @@ export function AppShell({
       : AR_STRINGS.nav.quickActionSubjects;
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col lg:flex-row">
-      {/* القائمة الجانبية لسطح المكتب (RTL: على اليمين) */}
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* القائمة الجانبية الثابتة لسطح المكتب (RTL: مثبتة على اليمين) */}
       <aside
         aria-label={AR_STRINGS.nav.mainNavAria}
-        className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-800/80 bg-[#0E131D]"
+        className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:right-0 lg:w-64 lg:z-30 border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
       >
-        <div className="h-16 px-6 flex items-center border-b border-slate-800/80">
+        <div className="h-16 px-6 flex items-center border-b border-[var(--border-subtle)]">
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="text-lg font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-md"
+            className="font-heading text-2xl text-[var(--accent-brand)] whitespace-nowrap shrink-0 rounded-2xl px-2 py-1 rga-focus-ring"
           >
             {AR_STRINGS.app.name}
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
           {PHASE1_SECTIONS.map((section) => {
             const Icon = SECTION_ICONS[section.id];
             const isActive = activeSection === section.id;
@@ -96,10 +99,10 @@ export function AppShell({
                 type="button"
                 onClick={() => handleNavigate(section.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full min-h-11 px-3.5 py-2.5 rounded-lg flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                className={`w-full min-h-11 px-4 py-2 rounded-2xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap rga-focus-ring ${
                   isActive
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'text-slate-300 hover:bg-slate-800/60 hover:text-slate-50'
+                    ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -110,23 +113,22 @@ export function AppShell({
         </nav>
       </aside>
 
-      {/* المحتوى الرئيسي */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* الشريط العلوي: 3 مناطق نظيفة بدون تكدس */}
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 border-b border-slate-800/80 bg-[#0B0F17]/95 backdrop-blur-sm flex items-center justify-between gap-4">
+      {/* منطقة المحتوى الرئيسية مع هامش مطابق لعرض الشريط الجانبي الثابت على سطح المكتب */}
+      <div className="min-h-screen flex flex-col lg:pr-64">
+        {/* الشريط العلوي الهادئ */}
+        <header className="sticky top-0 z-20 h-12 sm:h-16 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label={AR_STRINGS.nav.openMenuAria}
               aria-expanded={mobileMenuOpen}
-              className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-lg border border-slate-800 text-slate-200 hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
+              className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-2xl border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <h1 className="text-base sm:text-lg font-semibold text-slate-50 truncate">
-              <span className="lg:hidden">{AR_STRINGS.app.name} · </span>
+            <h1 className="text-xl sm:text-2xl text-[var(--text-primary)] truncate leading-none pt-0.5">
               {currentMeta.label}
             </h1>
           </div>
@@ -134,17 +136,17 @@ export function AppShell({
           <button
             type="button"
             onClick={() => handleNavigate(primaryActionTarget)}
-            className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+            className="rga-btn-primary min-h-10 px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 rga-focus-ring"
           >
             {primaryActionLabel}
           </button>
         </header>
 
-        {/* درج التنقل على الهواتف */}
+        {/* درج التنقل على الهواتف (يُغلق بزر Escape أو بالنقر خارج الدرج) */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
             <div
-              className="fixed inset-0 bg-black/70"
+              className="fixed inset-0 bg-black/65"
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
             />
@@ -152,23 +154,23 @@ export function AppShell({
               role="dialog"
               aria-modal="true"
               aria-label={AR_STRINGS.nav.mobileMenuAria}
-              className="relative z-10 w-72 max-w-[85vw] h-full bg-[#0E131D] border-l border-slate-800 flex flex-col"
+              className="relative z-10 w-72 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-l border-[var(--border-subtle)] flex flex-col"
             >
-              <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800">
-                <span className="text-base font-bold text-slate-50 whitespace-nowrap">
+              <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
+                <span className="font-heading text-xl text-[var(--accent-brand)] whitespace-nowrap">
                   {AR_STRINGS.app.name}
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label={AR_STRINGS.nav.closeMenuAria}
-                  className="w-11 h-11 inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
 
-              <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+              <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
                 {PHASE1_SECTIONS.map((section) => {
                   const Icon = SECTION_ICONS[section.id];
                   const isActive = activeSection === section.id;
@@ -179,10 +181,10 @@ export function AppShell({
                       type="button"
                       onClick={() => handleNavigate(section.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`w-full min-h-11 px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                      className={`w-full min-h-11 px-4 py-2 rounded-2xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap rga-focus-ring ${
                         isActive
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'text-slate-300 hover:bg-slate-800/60 hover:text-slate-50'
+                          ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)] border border-[var(--border-subtle)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent'
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -195,10 +197,44 @@ export function AppShell({
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-10">
           {children}
         </main>
       </div>
+
+      {/* شريط التنقل السفلي الثابت على الهواتف */}
+      <nav
+        aria-label={AR_STRINGS.nav.mobileNavAria}
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-sm px-2 flex items-center"
+      >
+        <div className="w-full grid grid-cols-6 gap-1">
+          {PHASE1_SECTIONS.map((section) => {
+            const Icon = SECTION_ICONS[section.id];
+            const isActive = activeSection === section.id;
+            const shortLabel = AR_STRINGS.nav.mobileLabels[section.id];
+
+            return (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => handleNavigate(section.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={section.label}
+                className={`min-h-11 px-1 py-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors rga-focus-ring ${
+                  isActive
+                    ? 'bg-[var(--bg-active-soft)] text-[var(--accent-brand)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate max-w-full leading-none">
+                  {shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

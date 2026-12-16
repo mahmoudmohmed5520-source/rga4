@@ -45,11 +45,20 @@ export const AR_STRINGS = {
   },
   nav: {
     mainNavAria: 'التنقل الرئيسي',
+    mobileNavAria: 'شريط التنقل السفلي',
     mobileMenuAria: 'قائمة التنقل',
     openMenuAria: 'فتح قائمة التنقل',
     closeMenuAria: 'إغلاق قائمة التنقل',
     quickActionManageTasks: 'إدارة المهام',
     quickActionSubjects: 'المواد والدروس',
+    mobileLabels: {
+      home: 'الرئيسية',
+      plan: 'الخطة',
+      subjects: 'المواد',
+      tasks: 'المهام',
+      calendar: 'التقويم',
+      settings: 'الإعدادات',
+    },
   },
   sections: {
     home: {
@@ -122,6 +131,14 @@ export const AR_STRINGS = {
     viewStudyPlan: 'عرض الخطة الدراسية',
   },
   settings: {
+    appearanceHeading: 'المظهر العام والألوان',
+    appearanceSubtitle:
+      'الوضع الغامق (الخمري والذهبي) هو المظهر الافتراضي الهادئ، ويمكنك التبديل إلى الوضع الفاتح في أي وقت مع حفظ اختيارك محليًا.',
+    themeLabel: 'اختر مظهر الواجهة',
+    themeDarkOption: 'الوضع الغامق (الافتراضي)',
+    themeLightOption: 'الوضع الفاتح',
+    themeCurrentLabel: 'المظهر المفعّل حاليًا:',
+    themeSavedNotice: 'تم حفظ اختيار المظهر في قاعدة البيانات المحلية.',
     storageHeading: 'قاعدة البيانات المحلية والتخزين الدائم',
     recheckPersistence: 'إعادة فحص التخزين الدائم',
     checkingPersistence: 'جارٍ الفحص...',
@@ -205,7 +222,8 @@ export const AR_STRINGS = {
     subjectAddButton: 'إضافة المادة',
     subjectSaveButton: 'حفظ تعديل المادة',
     subjectEmptyState:
-      'لا توجد مواد دراسية مضافة بعد. ابدأ بإضافة أول مادة من النموذج أعلاه.',
+      'لا توجد مواد دراسية مضافة بعد. ابدأ بإضافة أول مادة لترتيب وحداتك ودروسك.',
+    subjectEmptyCta: 'إضافة أول مادة',
     subjectDeleteWarning: (subjectName: string, unitCount: number, lessonCount: number) =>
       `سيتم حذف مادة "${subjectName}" نهائيًا مع ${unitCount} وحدة و${lessonCount} درس مرتبط بها.`,
     subjectDeletedNotice: 'تم حذف المادة ووحداتها ودروسها بنجاح.',
@@ -218,6 +236,7 @@ export const AR_STRINGS = {
     },
     subjectStatsLine: (unitCount: number, lessonCount: number, masteredCount: number) =>
       `${unitCount} وحدة · ${lessonCount} درس · ${masteredCount} متقن`,
+    progressStatusPrefix: 'التقدم:',
     noLessonsProgressLabel: 'لا توجد دروس',
     subjectProgressPercent: (percent: number) => `${percent}%`,
     selectedSubjectHeader: (subjectName: string) => `تفاصيل مادة: ${subjectName}`,
@@ -230,6 +249,7 @@ export const AR_STRINGS = {
     unitSaveButton: 'حفظ الوحدة',
     unitsEmptyState:
       'لا توجد وحدات مسجلة لهذه المادة. يمكنك إضافة وحدة أو إضافة دروس مباشرة للمادة.',
+    unitEmptyCta: 'إضافة أول وحدة',
     unitDeleteWarning: (unitTitle: string, lessonCount: number) =>
       `سيتم حذف وحدة "${unitTitle}" مع ${lessonCount} درس بداخلها.`,
     unitDeletedNotice: 'تم حذف الوحدة ودروسها.',
@@ -249,6 +269,7 @@ export const AR_STRINGS = {
     lessonAddButton: 'إضافة الدرس',
     lessonSaveButton: 'حفظ تعديل الدرس',
     lessonsEmptyState: 'لا توجد دروس مسجلة في هذه المادة بعد.',
+    lessonEmptyCta: 'إضافة أول درس',
     lessonDeleteWarning: (lessonTitle: string) =>
       `هل تريد حذف درس "${lessonTitle}"؟`,
     lessonDeletedNotice: 'تم حذف الدرس.',
@@ -328,6 +349,7 @@ export const AR_STRINGS = {
     recurringDeletedNotice: 'تم حذف قاعدة الدرس المتكرر واستثناءاتها.',
     recurringListTitle: 'قواعد الدروس المتكررة',
     recurringListEmpty: 'لا توجد دروس متكررة مضافة بعد.',
+    recurringEmptyCta: 'إضافة أول درس متكرر',
     recurringDeleteWarning: (lessonTitle: string) =>
       `سيتم حذف قاعدة تكرار "${lessonTitle}" مع أي استثناءات مرتبطة بها.`,
     weekViewTitle: 'جدول الأسبوع',
@@ -362,6 +384,10 @@ export const AR_STRINGS = {
     saveOccurrenceEditButton: 'حفظ تعديل هذا الموعد',
     cancelledSectionTitle: 'المواعيد الملغاة في هذا الأسبوع',
     cancelledMarker: 'ملغى لهذا اليوم فقط',
+    dstNonExistentMarker:
+      'الوقت غير موجود في هذا اليوم بسبب تغيير الساعة (لم يُغيَّر تلقائيًا؛ يمكنك تعديل هذا الموعد أو إلغاؤه).',
+    dstRepeatedMarker:
+      'يتكرر هذا الوقت اليوم بسبب تغيير الساعة (يُعرض الحدوث الأول فقط).',
     validation: {
       subjectRequired: 'يرجى اختيار المادة.',
       subjectNotFound: 'المادة المحددة غير موجودة.',

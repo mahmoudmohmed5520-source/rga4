@@ -88,5 +88,7 @@ describe('قاموس النصوص العربي المركزي (AR_STRINGS)', () 
         .modifyOccurrenceTitle('فيزياء', '2026-12-15')
         .trim().length,
     ).toBeGreaterThan(0);
+    expect(AR_STRINGS.settings.themeDarkOption.trim().length).toBeGreaterThan(0);
+    expect(AR_STRINGS.settings.themeLightOption.trim().length).toBeGreaterThan(0);
   });
 });

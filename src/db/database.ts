@@ -19,6 +19,12 @@ import {
   type ClassExceptionRecord,
   type RecurringClassRecord,
 } from '@/src/domain/weeklySchedule';
+import {
+  DEFAULT_APP_THEME,
+  isValidAppTheme,
+  normalizeAppTheme,
+  type AppTheme,
+} from '@/src/domain/theme';
 import {AR_STRINGS} from '@/src/i18n/ar';
 
 export {
@@ -39,16 +45,19 @@ export const SCHEMA_VERSION = 1;
 export const APP_SETTING_KEYS = {
   timeZone: 'timeZone',
   weekStartDay: 'weekStartDay',
+  theme: 'theme',
 } as const;
 
 export interface DefaultCalendarSettings {
   timeZone: string;
   weekStartDay: StandardWeekdayIndex;
+  theme: AppTheme;
 }
 
 export const DEFAULT_APP_SETTINGS: DefaultCalendarSettings = {
   timeZone: DEFAULT_TIME_ZONE,
   weekStartDay: DEFAULT_WEEK_START_DAY,
+  theme: DEFAULT_APP_THEME,
 };
 
 const EXCLUDED_EXPORT_SETTING_KEYS = new Set(['geminiApiKey']);
@@ -183,6 +192,16 @@ export async function ensureDefaultAppSettingsInStore(
     addedKeys.push(APP_SETTING_KEYS.weekStartDay);
   }
 
+  const existingTheme = await store.get(APP_SETTING_KEYS.theme);
+  if (!existingTheme) {
+    await store.put({
+      key: APP_SETTING_KEYS.theme,
+      value: DEFAULT_APP_SETTINGS.theme,
+      updatedAt: timestamp,
+    });
+    addedKeys.push(APP_SETTING_KEYS.theme);
+  }
+
   return {addedKeys};
 }
 
@@ -228,6 +247,35 @@ export async function readCalendarSettingsFromDatabase(
       : null;
 
   return {timeZone, weekStartDay};
+}
+
+/**
+ * يقرأ المظهر المحفوظ فعليًا في جدول appSettings ويعود إلى الوضع الغامق افتراضيًا عند غيابه.
+ */
+export async function readThemeSettingFromDatabase(
+  database: Rga3Database = db,
+): Promise<AppTheme> {
+  await database.open();
+  const record = await database.appSettings.get(APP_SETTING_KEYS.theme);
+  return isValidAppTheme(record?.value) ? record.value : DEFAULT_APP_THEME;
+}
+
+/**
+ * يحفظ اختيار المظهر (غامق / فاتح) في جدول appSettings بقاعدة IndexedDB.
+ */
+export async function saveThemeSettingInDatabase(
+  theme: AppTheme,
+  database: Rga3Database = db,
+  now: Date = new Date(),
+): Promise<AppTheme> {
+  const normalized = normalizeAppTheme(theme);
+  await database.open();
+  await database.appSettings.put({
+    key: APP_SETTING_KEYS.theme,
+    value: normalized,
+    updatedAt: now.toISOString(),
+  });
+  return normalized;
 }
 
 export async function initializeDatabase(

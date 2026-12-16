@@ -18,10 +18,13 @@ import {
   exportDatabaseSnapshot,
   initializeDatabase,
   readCalendarSettingsFromDatabase,
+  readThemeSettingFromDatabase,
   Rga3Database,
+  saveThemeSettingInDatabase,
 } from './database';
 import {
   createRecurringClass,
+  deleteClassException,
   deleteRecurringClassCascade,
   loadWeeklyScheduleSnapshot,
   upsertClassException,
@@ -110,6 +113,7 @@ describe('اختبار التكامل مع قاعدة Dexie حقيقية (fake-i
       value: unknown;
     }>;
     expect(exportedSettings.map((item) => item.key)).toEqual([
+      'theme',
       'timeZone',
       'weekStartDay',
     ]);
@@ -357,6 +361,7 @@ describe('اختبار التكامل مع قاعدة Dexie حقيقية (fake-i
       recurringClasses: loaded.recurringClasses,
       exceptions: loaded.exceptions,
       weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
     });
     expect(schedule.weekRange.start).toBe('2026-12-13');
     expect(schedule.days[0].occurrences).toHaveLength(0);
@@ -369,5 +374,219 @@ describe('اختبار التكامل مع قاعدة Dexie حقيقية (fake-i
     if (delRec.ok) {
       expect(delRec.data.deletedExceptions).toBe(1);
     }
+  });
+
+  it('يغطي في Dexie تعديل موعد واحد، نقله لتاريخ آخر، استعادة موعد ملغى، وحذف درس استثنائي مضاف', async () => {
+    const testDb = createTestDatabase('weekly_exceptions_crud');
+    await initializeDatabase(testDb);
+
+    const subRes = await createSubject({name: 'الأحياء'}, testDb);
+    expect(subRes.ok).toBe(true);
+    if (!subRes.ok) return;
+
+    const recRes = await createRecurringClass(
+      {
+        subjectId: subRes.data.id,
+        lessonTitle: 'الدعامة والحركة',
+        daysOfWeek: [0, 2], // الأحد والثلاثاء
+        time: '16:00',
+      },
+      testDb,
+    );
+    expect(recRes.ok).toBe(true);
+    if (!recRes.ok) return;
+
+    // 1. حفظ تعديل موعد واحد (الأحد 2026-12-13) في نفس اليوم دون تغيير الأسبوع القادم
+    const modSameDay = await upsertClassException(
+      {
+        type: 'modified',
+        recurringClassId: recRes.data.id,
+        originalDate: '2026-12-13',
+        lessonTitle: 'مراجعة الدعامة في النبات',
+        time: '17:30',
+        notes: 'إحضار كراسة الرسم',
+      },
+      testDb,
+    );
+    expect(modSameDay.ok).toBe(true);
+
+    // 2. نقل موعد (الثلاثاء 2026-12-15) إلى تاريخ آخر (الأربعاء 2026-12-16)
+    const moveRes = await upsertClassException(
+      {
+        type: 'modified',
+        recurringClassId: recRes.data.id,
+        originalDate: '2026-12-15',
+        overrideDate: '2026-12-16',
+        time: '19:00',
+      },
+      testDb,
+    );
+    expect(moveRes.ok).toBe(true);
+
+    let loaded = await loadWeeklyScheduleSnapshot(testDb);
+    let thisWeek = generateWeekSchedule({
+      anchorDate: '2026-12-15',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-13')?.occurrences[0],
+    ).toMatchObject({
+      source: 'modified',
+      lessonTitle: 'مراجعة الدعامة في النبات',
+      time: '17:30',
+      notes: 'إحضار كراسة الرسم',
+      date: '2026-12-13',
+    });
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-15')?.occurrences,
+    ).toHaveLength(0);
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-16')?.occurrences[0],
+    ).toMatchObject({
+      source: 'modified',
+      originalDate: '2026-12-15',
+      date: '2026-12-16',
+      time: '19:00',
+    });
+
+    // الأسبوع القادم (2026-12-20 و2026-12-22) لم يتأثر
+    const nextWeek = generateWeekSchedule({
+      anchorDate: '2026-12-22',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+    expect(
+      nextWeek.days.find((d) => d.date === '2026-12-20')?.occurrences[0],
+    ).toMatchObject({
+      source: 'recurring',
+      lessonTitle: 'الدعامة والحركة',
+      time: '16:00',
+    });
+    expect(
+      nextWeek.days.find((d) => d.date === '2026-12-22')?.occurrences[0],
+    ).toMatchObject({
+      source: 'recurring',
+      time: '16:00',
+    });
+
+    // 3. إلغاء موعد (الأحد 2026-12-13) ثم استعادته بحذف الاستثناء
+    const cancelRes = await upsertClassException(
+      {
+        type: 'cancelled',
+        recurringClassId: recRes.data.id,
+        originalDate: '2026-12-13',
+      },
+      testDb,
+    );
+    expect(cancelRes.ok).toBe(true);
+    if (!cancelRes.ok) return;
+
+    loaded = await loadWeeklyScheduleSnapshot(testDb);
+    thisWeek = generateWeekSchedule({
+      anchorDate: '2026-12-15',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-13')?.occurrences,
+    ).toHaveLength(0);
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-13')?.cancelledOccurrences,
+    ).toHaveLength(1);
+
+    const restoreRes = await deleteClassException(cancelRes.data.id, testDb);
+    expect(restoreRes.ok).toBe(true);
+
+    loaded = await loadWeeklyScheduleSnapshot(testDb);
+    thisWeek = generateWeekSchedule({
+      anchorDate: '2026-12-15',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-13')?.cancelledOccurrences,
+    ).toHaveLength(0);
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-13')?.occurrences[0],
+    ).toMatchObject({
+      source: 'recurring',
+      lessonTitle: 'الدعامة والحركة',
+      time: '16:00',
+    });
+
+    // 4. إضافة درس استثنائي منفرد ('added') ثم حذفه دون المساس بالدرس المتكرر
+    const addedRes = await upsertClassException(
+      {
+        type: 'added',
+        originalDate: '2026-12-18',
+        subjectId: subRes.data.id,
+        lessonTitle: 'حصة حل مسائل إضافية',
+        time: '14:00',
+      },
+      testDb,
+    );
+    expect(addedRes.ok).toBe(true);
+    if (!addedRes.ok) return;
+
+    loaded = await loadWeeklyScheduleSnapshot(testDb);
+    thisWeek = generateWeekSchedule({
+      anchorDate: '2026-12-15',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-18')?.occurrences,
+    ).toHaveLength(1);
+
+    const deleteAddedRes = await deleteClassException(addedRes.data.id, testDb);
+    expect(deleteAddedRes.ok).toBe(true);
+
+    loaded = await loadWeeklyScheduleSnapshot(testDb);
+    expect(loaded.recurringClasses).toHaveLength(1);
+    thisWeek = generateWeekSchedule({
+      anchorDate: '2026-12-15',
+      recurringClasses: loaded.recurringClasses,
+      exceptions: loaded.exceptions,
+      weekStartDay: loaded.weekStartDay,
+      timeZone: loaded.timeZone,
+    });
+    expect(
+      thisWeek.days.find((d) => d.date === '2026-12-18')?.occurrences,
+    ).toHaveLength(0);
+  });
+
+  it('يحفظ اختيار المظهر (غامق / فاتح) في appSettings داخل Dexie ويبقى بعد إعادة الفتح', async () => {
+    const dbName = `rga3_integration_theme_${Date.now()}`;
+    const testDb = new Rga3Database(dbName);
+    createdDbs.push(testDb);
+
+    await initializeDatabase(testDb);
+    expect(await readThemeSettingFromDatabase(testDb)).toBe('dark');
+
+    await saveThemeSettingInDatabase('light', testDb);
+    expect(await readThemeSettingFromDatabase(testDb)).toBe('light');
+
+    // محاكاة إعادة تحميل الصفحة (F5) بإعادة تهيئة نفس القاعدة
+    testDb.close();
+    const reopenedDb = new Rga3Database(dbName);
+    createdDbs.push(reopenedDb);
+
+    await initializeDatabase(reopenedDb);
+    expect(await readThemeSettingFromDatabase(reopenedDb)).toBe('light');
+
+    await saveThemeSettingInDatabase('dark', reopenedDb);
+    expect(await readThemeSettingFromDatabase(reopenedDb)).toBe('dark');
   });
 });

@@ -1,11 +1,18 @@
-import {useEffect, useMemo, useState, type FormEvent} from 'react';
+import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
+  Ban,
   CalendarClock,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Pencil,
   Plus,
+  Repeat,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -37,6 +44,32 @@ import {
 } from '@/src/domain/weeklySchedule';
 import {AR_STRINGS} from '@/src/i18n/ar';
 
+function renderSourceIcon(source: ScheduledClassOccurrence['source']) {
+  switch (source) {
+    case 'recurring':
+      return (
+        <Repeat
+          className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0"
+          aria-hidden="true"
+        />
+      );
+    case 'modified':
+      return (
+        <Pencil
+          className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0"
+          aria-hidden="true"
+        />
+      );
+    case 'added':
+      return (
+        <Sparkles
+          className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0"
+          aria-hidden="true"
+        />
+      );
+  }
+}
+
 export function WeeklyScheduleSection() {
   const [loading, setLoading] = useState(true);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
@@ -52,6 +85,8 @@ export function WeeklyScheduleSection() {
   const [anchorDate, setAnchorDate] = useState<DateOnlyString>(() =>
     getCairoTodayDateOnly(),
   );
+
+  const recTitleInputRef = useRef<HTMLInputElement | null>(null);
 
   // نموذج الدرس المتكرر (إضافة / تعديل)
   const [editingRecurringId, setEditingRecurringId] = useState<string | null>(
@@ -180,8 +215,9 @@ export function WeeklyScheduleSection() {
         recurringClasses,
         exceptions,
         weekStartDay,
+        timeZone,
       }),
-    [anchorDate, recurringClasses, exceptions, weekStartDay],
+    [anchorDate, recurringClasses, exceptions, weekStartDay, timeZone],
   );
 
   const toggleRecurringDay = (day: StandardWeekdayIndex) => {
@@ -355,8 +391,9 @@ export function WeeklyScheduleSection() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-800/80 bg-[#121824] p-6 text-sm text-slate-300">
-        {AR_STRINGS.weeklySchedule.pageLoading}
+      <div className="rga-card p-6 text-sm text-[var(--text-secondary)] flex items-center gap-2">
+        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{AR_STRINGS.weeklySchedule.pageLoading}</span>
       </div>
     );
   }
@@ -370,28 +407,29 @@ export function WeeklyScheduleSection() {
   return (
     <div className="space-y-6">
       {/* ترويسة الجدول وإعدادات التقويم المقروءة من القاعدة */}
-      <section className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-3">
+      <section className="rga-card p-6 space-y-3">
         <div className="flex items-start gap-3">
           <CalendarClock
-            className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"
+            className="w-5 h-5 text-[var(--accent-brand)] shrink-0 mt-1"
             aria-hidden="true"
           />
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-slate-100">
+          <div className="space-y-2">
+            <h2 className="text-xl text-[var(--text-primary)]">
               {AR_STRINGS.weeklySchedule.sectionTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               {AR_STRINGS.weeklySchedule.sectionSubtitle}
             </p>
-            <p className="text-xs text-slate-300 tabular-nums pt-1">
+            <p className="text-xs text-[var(--text-primary)] font-medium tabular-nums pt-1">
               {AR_STRINGS.weeklySchedule.settingsBannerLabel(
                 timeZone,
                 weekStartDayName,
               )}
             </p>
             {hasMissingDbSettings && (
-              <p className="text-xs text-amber-300">
-                {AR_STRINGS.weeklySchedule.settingsMissingWarning}
+              <p className="text-xs text-[var(--status-warning)] inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{AR_STRINGS.weeklySchedule.settingsMissingWarning}</span>
               </p>
             )}
           </div>
@@ -399,8 +437,9 @@ export function WeeklyScheduleSection() {
       </section>
 
       {subjects.length === 0 && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-4 text-sm text-amber-200">
-          {AR_STRINGS.weeklySchedule.noSubjectsWarning}
+        <div className="rga-card p-4 border-[var(--status-warning-border)] text-sm text-[var(--status-warning)] flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{AR_STRINGS.weeklySchedule.noSubjectsWarning}</span>
         </div>
       )}
 
@@ -408,18 +447,18 @@ export function WeeklyScheduleSection() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 space-y-6">
           {/* نموذج الدرس المتكرر */}
-          <section className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-100">
+          <section className="rga-card p-6 space-y-4">
+            <h3 className="text-lg text-[var(--text-primary)]">
               {editingRecurringId
                 ? AR_STRINGS.weeklySchedule.recurringFormEditTitle
                 : AR_STRINGS.weeklySchedule.recurringFormAddTitle}
             </h3>
 
-            <form onSubmit={handleSubmitRecurring} className="space-y-3.5">
-              <div className="space-y-1.5">
+            <form onSubmit={handleSubmitRecurring} className="space-y-4">
+              <div className="space-y-2">
                 <label
                   htmlFor="rec-subject"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   {AR_STRINGS.weeklySchedule.subjectLabel}
                 </label>
@@ -428,7 +467,7 @@ export function WeeklyScheduleSection() {
                   value={recSubjectId}
                   onChange={(e) => setRecSubjectId(e.target.value)}
                   disabled={subjects.length === 0}
-                  className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                 >
                   {subjects.length === 0 ? (
                     <option value="">
@@ -444,28 +483,29 @@ export function WeeklyScheduleSection() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label
                   htmlFor="rec-title"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   {AR_STRINGS.weeklySchedule.lessonTitleLabel}
                 </label>
                 <input
+                  ref={recTitleInputRef}
                   id="rec-title"
                   type="text"
                   value={recLessonTitle}
                   onChange={(e) => setRecLessonTitle(e.target.value)}
                   placeholder={AR_STRINGS.weeklySchedule.lessonTitlePlaceholder}
-                  className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
                   <label
                     htmlFor="rec-teacher"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.teacherNameLabel}
                   </label>
@@ -477,14 +517,14 @@ export function WeeklyScheduleSection() {
                     placeholder={
                       AR_STRINGS.weeklySchedule.teacherNamePlaceholder
                     }
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="rec-time"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.timeLabel}
                   </label>
@@ -494,16 +534,16 @@ export function WeeklyScheduleSection() {
                     value={recTime}
                     onChange={(e) => setRecTime(e.target.value)}
                     dir="ltr"
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium text-slate-300">
+              <div className="space-y-2">
+                <span className="block text-xs font-medium text-[var(--text-secondary)]">
                   {AR_STRINGS.weeklySchedule.daysOfWeekLabel}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {orderedDays.map((dayMeta) => {
                     const active = recDays.includes(dayMeta.standardDay);
                     return (
@@ -512,10 +552,10 @@ export function WeeklyScheduleSection() {
                         type="button"
                         onClick={() => toggleRecurringDay(dayMeta.standardDay)}
                         aria-pressed={active}
-                        className={`min-h-9 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                        className={`min-h-10 px-3 py-1.5 rounded-2xl border text-xs font-semibold transition-colors whitespace-nowrap rga-focus-ring ${
                           active
-                            ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                            : 'border-slate-700 bg-[#0B0F17] text-slate-300 hover:bg-slate-800/70'
+                            ? 'border-[var(--accent-brand)] bg-[var(--bg-active-soft)] text-[var(--accent-brand)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {dayMeta.name}
@@ -525,10 +565,10 @@ export function WeeklyScheduleSection() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label
                   htmlFor="rec-notes"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   {AR_STRINGS.weeklySchedule.notesLabel}
                 </label>
@@ -538,64 +578,84 @@ export function WeeklyScheduleSection() {
                   value={recNotes}
                   onChange={(e) => setRecNotes(e.target.value)}
                   placeholder={AR_STRINGS.weeklySchedule.notesPlaceholder}
-                  className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                 />
               </div>
 
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {AR_STRINGS.weeklySchedule.timeHint}
               </p>
 
               {recErrors.length > 0 && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200 space-y-1"
+                  className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs text-[var(--status-danger)] space-y-1"
                 >
                   {recErrors.map((err) => (
-                    <p key={err}>{err}</p>
+                    <p key={err} className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{err}</span>
+                    </p>
                   ))}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="submit"
                   disabled={subjects.length === 0}
-                  className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  className="rga-btn-primary min-h-11 px-6 py-2 disabled:opacity-50 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 rga-focus-ring"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {editingRecurringId
-                    ? AR_STRINGS.weeklySchedule.saveRecurringButton
-                    : AR_STRINGS.weeklySchedule.addRecurringButton}
+                  <span>
+                    {editingRecurringId
+                      ? AR_STRINGS.weeklySchedule.saveRecurringButton
+                      : AR_STRINGS.weeklySchedule.addRecurringButton}
+                  </span>
                 </button>
 
                 {editingRecurringId && (
                   <button
                     type="button"
                     onClick={resetRecurringForm}
-                    className="min-h-10 px-3 py-2 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800/70 text-sm whitespace-nowrap"
+                    className="rga-btn-secondary min-h-11 px-4 py-2 text-sm whitespace-nowrap rga-focus-ring"
                   >
                     {AR_STRINGS.common.cancel}
                   </button>
                 )}
 
                 {recNotice && (
-                  <span className="text-xs text-emerald-300">{recNotice}</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success)]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{recNotice}</span>
+                  </span>
                 )}
               </div>
             </form>
 
             {/* قائمة قواعد التكرار المسجلة */}
-            <div className="pt-4 border-t border-slate-800/80 space-y-3">
-              <h4 className="text-sm font-semibold text-slate-200">
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+              <h4 className="text-lg text-[var(--text-primary)]">
                 {AR_STRINGS.weeklySchedule.recurringListTitle}
               </h4>
               {recurringClasses.length === 0 ? (
-                <p className="text-xs sm:text-sm text-slate-400">
-                  {AR_STRINGS.weeklySchedule.recurringListEmpty}
-                </p>
+                <div className="rga-surface-muted p-4 space-y-3">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    {AR_STRINGS.weeklySchedule.recurringListEmpty}
+                  </p>
+                  {subjects.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => recTitleInputRef.current?.focus()}
+                      className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 rga-focus-ring"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{AR_STRINGS.weeklySchedule.recurringEmptyCta}</span>
+                    </button>
+                  )}
+                </div>
               ) : (
-                <ul className="divide-y divide-slate-800/70">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {recurringClasses.map((item) => {
                     const subjectName =
                       subjectMap.get(item.subjectId)?.name ??
@@ -607,13 +667,13 @@ export function WeeklyScheduleSection() {
                     const isDeleting = confirmDeleteRecId === item.id;
 
                     return (
-                      <li key={item.id} className="py-2.5 space-y-2">
+                      <li key={item.id} className="py-3 space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-0.5">
-                            <p className="text-sm font-medium text-slate-100">
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-sm font-semibold text-[var(--text-primary)]">
                               {subjectName} · {item.lessonTitle}
                             </p>
-                            <p className="text-xs text-slate-400 tabular-nums">
+                            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                               {dayNames} ·{' '}
                               {item.time ??
                                 AR_STRINGS.weeklySchedule.fullDayLabel}
@@ -627,9 +687,9 @@ export function WeeklyScheduleSection() {
                               type="button"
                               onClick={() => handleStartEditRecurring(item)}
                               aria-label={`${AR_STRINGS.common.edit} ${item.lessonTitle}`}
-                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+                              className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                             >
-                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -639,19 +699,22 @@ export function WeeklyScheduleSection() {
                                 )
                               }
                               aria-label={`${AR_STRINGS.common.delete} ${item.lessonTitle}`}
-                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10"
+                              className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--status-danger)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                             >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
 
                         {isDeleting && (
-                          <div className="pt-2 border-t border-rose-500/30 flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-xs text-rose-200">
-                              {AR_STRINGS.weeklySchedule.recurringDeleteWarning(
-                                item.lessonTitle,
-                              )}
+                          <div className="pt-3 border-t border-[var(--status-danger-border)] flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-[var(--status-danger)] inline-flex items-center gap-1.5">
+                              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                {AR_STRINGS.weeklySchedule.recurringDeleteWarning(
+                                  item.lessonTitle,
+                                )}
+                              </span>
                             </p>
                             <div className="flex items-center gap-2">
                               <button
@@ -659,14 +722,14 @@ export function WeeklyScheduleSection() {
                                 onClick={() =>
                                   void handleConfirmDeleteRecurring(item.id)
                                 }
-                                className="min-h-8 px-3 py-1 rounded-md bg-rose-500/20 text-rose-200 text-xs font-semibold whitespace-nowrap"
+                                className="rga-btn-danger min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
                               >
                                 {AR_STRINGS.common.confirmDelete}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteRecId(null)}
-                                className="min-h-8 px-3 py-1 rounded-md border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                                className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
                               >
                                 {AR_STRINGS.common.cancel}
                               </button>
@@ -682,17 +745,17 @@ export function WeeklyScheduleSection() {
           </section>
 
           {/* نموذج الدرس الاستثنائي ليوم محدد */}
-          <section className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-100">
+          <section className="rga-card p-6 space-y-4">
+            <h3 className="text-lg text-[var(--text-primary)]">
               {AR_STRINGS.weeklySchedule.addOneOffTitle}
             </h3>
 
-            <form onSubmit={handleSubmitOneOff} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+            <form onSubmit={handleSubmitOneOff} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-subject"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.subjectLabel}
                   </label>
@@ -701,7 +764,7 @@ export function WeeklyScheduleSection() {
                     value={oneOffSubjectId}
                     onChange={(e) => setOneOffSubjectId(e.target.value)}
                     disabled={subjects.length === 0}
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                   >
                     {subjects.length === 0 ? (
                       <option value="">
@@ -717,10 +780,10 @@ export function WeeklyScheduleSection() {
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-title"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.lessonTitleLabel}
                   </label>
@@ -730,14 +793,14 @@ export function WeeklyScheduleSection() {
                     value={oneOffLessonTitle}
                     onChange={(e) => setOneOffLessonTitle(e.target.value)}
                     placeholder={AR_STRINGS.weeklySchedule.lessonTitlePlaceholder}
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-date"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.oneOffDateLabel}
                   </label>
@@ -747,14 +810,14 @@ export function WeeklyScheduleSection() {
                     value={oneOffDate}
                     onChange={(e) => setOneOffDate(e.target.value)}
                     dir="ltr"
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-time"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.timeLabel}
                   </label>
@@ -764,16 +827,16 @@ export function WeeklyScheduleSection() {
                     value={oneOffTime}
                     onChange={(e) => setOneOffTime(e.target.value)}
                     dir="ltr"
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-teacher"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.teacherNameLabel}
                   </label>
@@ -785,14 +848,14 @@ export function WeeklyScheduleSection() {
                     placeholder={
                       AR_STRINGS.weeklySchedule.teacherNamePlaceholder
                     }
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="oneoff-notes"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.notesLabel}
                   </label>
@@ -802,7 +865,7 @@ export function WeeklyScheduleSection() {
                     value={oneOffNotes}
                     onChange={(e) => setOneOffNotes(e.target.value)}
                     placeholder={AR_STRINGS.weeklySchedule.notesPlaceholder}
-                    className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                   />
                 </div>
               </div>
@@ -810,26 +873,30 @@ export function WeeklyScheduleSection() {
               {oneOffErrors.length > 0 && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200 space-y-1"
+                  className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs text-[var(--status-danger)] space-y-1"
                 >
                   {oneOffErrors.map((err) => (
-                    <p key={err}>{err}</p>
+                    <p key={err} className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{err}</span>
+                    </p>
                   ))}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="submit"
                   disabled={subjects.length === 0}
-                  className="min-h-10 px-4 py-2 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 disabled:opacity-50 text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="rga-btn-secondary min-h-11 px-4 py-2 disabled:opacity-50 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap rga-focus-ring"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {AR_STRINGS.weeklySchedule.addOneOffButton}
+                  <span>{AR_STRINGS.weeklySchedule.addOneOffButton}</span>
                 </button>
                 {oneOffNotice && (
-                  <span className="text-xs text-emerald-300">
-                    {oneOffNotice}
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success)]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{oneOffNotice}</span>
                   </span>
                 )}
               </div>
@@ -838,16 +905,19 @@ export function WeeklyScheduleSection() {
         </div>
 
         {/* عمود عرض الأسبوع والاستثناءات */}
-        <section className="lg:col-span-7 rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+        <section className="lg:col-span-7 rga-card p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
             <div className="space-y-1">
-              <h3 className="text-base sm:text-lg font-semibold text-slate-100">
+              <h3 className="text-xl text-[var(--text-primary)]">
                 {AR_STRINGS.weeklySchedule.weekViewTitle}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-300 tabular-nums">
+              <p className="text-xs sm:text-sm text-[var(--text-primary)] font-medium tabular-nums">
                 {formattedWeekRange}
               </p>
-              <p className="text-xs text-slate-400 font-mono tabular-nums" dir="ltr">
+              <p
+                className="text-xs text-[var(--text-secondary)] font-mono tabular-nums"
+                dir="ltr"
+              >
                 {AR_STRINGS.weeklySchedule.weekRangeSummary(
                   weekSchedule.weekRange.start,
                   weekSchedule.weekRange.end,
@@ -855,23 +925,23 @@ export function WeeklyScheduleSection() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() =>
                   setAnchorDate((prev) => shiftScheduleWeekAnchor(prev, -1))
                 }
-                className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
+                className="rga-btn-secondary min-h-11 px-3 py-2 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap rga-focus-ring"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                {AR_STRINGS.weeklySchedule.prevWeekButton}
+                <span>{AR_STRINGS.weeklySchedule.prevWeekButton}</span>
               </button>
               <button
                 type="button"
                 onClick={() =>
                   setAnchorDate(getCairoTodayDateOnly(new Date(), timeZone))
                 }
-                className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-xs font-medium whitespace-nowrap"
+                className="rga-btn-secondary min-h-11 px-3 py-2 text-xs font-semibold whitespace-nowrap rga-focus-ring"
               >
                 {AR_STRINGS.weeklySchedule.currentWeekButton}
               </button>
@@ -880,34 +950,37 @@ export function WeeklyScheduleSection() {
                 onClick={() =>
                   setAnchorDate((prev) => shiftScheduleWeekAnchor(prev, 1))
                 }
-                className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800/70 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
+                className="rga-btn-secondary min-h-11 px-3 py-2 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap rga-focus-ring"
               >
-                {AR_STRINGS.weeklySchedule.nextWeekButton}
+                <span>{AR_STRINGS.weeklySchedule.nextWeekButton}</span>
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           {weekNotice && (
-            <p className="text-xs sm:text-sm text-emerald-300">{weekNotice}</p>
+            <p className="text-xs sm:text-sm font-medium text-[var(--status-success)] inline-flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{weekNotice}</span>
+            </p>
           )}
 
           {editingOccurrence && (
             <form
               onSubmit={handleSaveModifyOccurrence}
-              className="rounded-lg border border-emerald-500/35 bg-[#0B0F17] p-4 space-y-3"
+              className="rga-surface-muted border-[var(--accent-brand)] p-4 space-y-4"
             >
-              <h4 className="text-sm font-semibold text-emerald-200">
+              <h4 className="text-lg text-[var(--accent-brand)]">
                 {AR_STRINGS.weeklySchedule.modifyOccurrenceTitle(
                   editingOccurrence.lessonTitle,
                   editingOccurrence.originalDate,
                 )}
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="occ-override-date"
-                    className="block text-xs text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.overrideDateLabel}
                   </label>
@@ -917,13 +990,13 @@ export function WeeklyScheduleSection() {
                     value={occOverrideDate}
                     onChange={(e) => setOccOverrideDate(e.target.value)}
                     dir="ltr"
-                    className="w-full min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#121824] text-sm text-slate-100 tabular-nums"
+                    className="rga-input w-full min-h-11 px-3 py-2 text-sm tabular-nums"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="occ-time"
-                    className="block text-xs text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.timeLabel}
                   </label>
@@ -933,13 +1006,13 @@ export function WeeklyScheduleSection() {
                     value={occTime}
                     onChange={(e) => setOccTime(e.target.value)}
                     dir="ltr"
-                    className="w-full min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#121824] text-sm text-slate-100 tabular-nums"
+                    className="rga-input w-full min-h-11 px-3 py-2 text-sm tabular-nums"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="occ-title"
-                    className="block text-xs text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.lessonTitleLabel}
                   </label>
@@ -948,13 +1021,13 @@ export function WeeklyScheduleSection() {
                     type="text"
                     value={occLessonTitle}
                     onChange={(e) => setOccLessonTitle(e.target.value)}
-                    className="w-full min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#121824] text-sm text-slate-100"
+                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="occ-notes"
-                    className="block text-xs text-slate-300"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     {AR_STRINGS.weeklySchedule.notesLabel}
                   </label>
@@ -963,7 +1036,7 @@ export function WeeklyScheduleSection() {
                     type="text"
                     value={occNotes}
                     onChange={(e) => setOccNotes(e.target.value)}
-                    className="w-full min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#121824] text-sm text-slate-100"
+                    className="rga-input w-full min-h-11 px-3 py-2 text-sm"
                   />
                 </div>
               </div>
@@ -971,10 +1044,13 @@ export function WeeklyScheduleSection() {
               {occErrors.length > 0 && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-2.5 text-xs text-rose-200 space-y-1"
+                  className="rga-surface-muted border-[var(--status-danger-border)] p-3 text-xs text-[var(--status-danger)] space-y-1"
                 >
                   {occErrors.map((err) => (
-                    <p key={err}>{err}</p>
+                    <p key={err} className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{err}</span>
+                    </p>
                   ))}
                 </div>
               )}
@@ -982,14 +1058,14 @@ export function WeeklyScheduleSection() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
-                  className="min-h-9 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold whitespace-nowrap"
+                  className="rga-btn-primary min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
                 >
                   {AR_STRINGS.weeklySchedule.saveOccurrenceEditButton}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingOccurrence(null)}
-                  className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                  className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
                 >
                   {AR_STRINGS.common.cancel}
                 </button>
@@ -997,15 +1073,15 @@ export function WeeklyScheduleSection() {
             </form>
           )}
 
-          <div className="divide-y divide-slate-800/80">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {weekSchedule.days.map((day) => (
-              <div key={day.date} className="py-4 first:pt-0 last:pb-0 space-y-2.5">
+              <div key={day.date} className="py-4 first:pt-0 last:pb-0 space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-100">
+                  <h4 className="text-lg text-[var(--text-primary)]">
                     {day.dayMeta.name} · {formatArabicShortDate(day.date)}
                   </h4>
                   <span
-                    className="text-xs font-mono text-slate-400 tabular-nums"
+                    className="text-xs font-mono text-[var(--text-secondary)] tabular-nums"
                     dir="ltr"
                   >
                     {day.date}
@@ -1014,41 +1090,90 @@ export function WeeklyScheduleSection() {
 
                 {day.occurrences.length === 0 &&
                 day.cancelledOccurrences.length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {AR_STRINGS.weeklySchedule.dayEmptyLabel}
                   </p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="space-y-3">
                     {day.occurrences.map((occ) => {
                       const subjectName =
                         subjectMap.get(occ.subjectId)?.name ??
                         AR_STRINGS.common.notSpecified;
                       const sourceLabel =
                         AR_STRINGS.weeklySchedule.sourceLabels[occ.source];
+                      const isNonExistentDst = occ.dstStatus === 'non_existent';
+                      const isRepeatedDst = occ.dstStatus === 'repeated';
 
                       return (
                         <li
                           key={occ.occurrenceKey}
-                          className="rounded-lg border border-slate-800/80 bg-[#0B0F17] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                          className={`rga-surface-muted p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                            isNonExistentDst
+                              ? 'border-dashed border-[var(--status-warning-border)]'
+                              : ''
+                          }`}
                         >
-                          <div className="min-w-0 space-y-0.5">
-                            <p className="text-sm font-medium text-slate-100">
+                          <div className="min-w-0 space-y-1.5">
+                            <p
+                              className={`text-sm font-semibold ${
+                                isNonExistentDst
+                                  ? 'text-[var(--text-secondary)]'
+                                  : 'text-[var(--text-primary)]'
+                              }`}
+                            >
                               {subjectName} · {occ.lessonTitle}
                             </p>
-                            <p className="text-xs text-slate-400 tabular-nums">
-                              {occ.time ??
-                                AR_STRINGS.weeklySchedule.fullDayLabel}{' '}
-                              · {sourceLabel}
-                              {occ.teacherName ? ` · ${occ.teacherName}` : ''}
+                            <p className="text-xs text-[var(--text-secondary)] flex flex-wrap items-center gap-2 tabular-nums">
+                              <span
+                                className={
+                                  isNonExistentDst ? 'line-through' : undefined
+                                }
+                              >
+                                {occ.time ??
+                                  AR_STRINGS.weeklySchedule.fullDayLabel}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)]">
+                                {renderSourceIcon(occ.source)}
+                                <span>{sourceLabel}</span>
+                              </span>
+                              {occ.teacherName && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{occ.teacherName}</span>
+                                </>
+                              )}
                             </p>
+                            {isNonExistentDst && (
+                              <p className="text-xs font-medium text-[var(--status-warning)] flex items-start gap-1.5">
+                                <AlertTriangle
+                                  className="w-4 h-4 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {AR_STRINGS.weeklySchedule.dstNonExistentMarker}
+                                </span>
+                              </p>
+                            )}
+                            {isRepeatedDst && (
+                              <p className="text-xs text-[var(--text-secondary)] flex items-start gap-1.5">
+                                <Clock
+                                  className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {AR_STRINGS.weeklySchedule.dstRepeatedMarker}
+                                </span>
+                              </p>
+                            )}
                             {occ.notes && (
-                              <p className="text-xs text-slate-500">
+                              <p className="text-xs text-[var(--text-secondary)]">
                                 {occ.notes}
                               </p>
                             )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {occ.source !== 'added' && (
                               <>
                                 <button
@@ -1056,7 +1181,7 @@ export function WeeklyScheduleSection() {
                                   onClick={() =>
                                     handleStartModifyOccurrence(occ)
                                   }
-                                  className="min-h-8 px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs whitespace-nowrap"
+                                  className="rga-btn-secondary min-h-10 px-3 py-1.5 text-xs font-medium whitespace-nowrap rga-focus-ring"
                                 >
                                   {
                                     AR_STRINGS.weeklySchedule
@@ -1068,7 +1193,7 @@ export function WeeklyScheduleSection() {
                                   onClick={() =>
                                     void handleCancelOccurrence(occ)
                                   }
-                                  className="min-h-8 px-2.5 py-1 rounded-md border border-rose-500/35 text-rose-200 hover:bg-rose-500/10 text-xs whitespace-nowrap"
+                                  className="rga-btn-danger min-h-10 px-3 py-1.5 text-xs font-medium whitespace-nowrap rga-focus-ring"
                                 >
                                   {
                                     AR_STRINGS.weeklySchedule
@@ -1088,16 +1213,18 @@ export function WeeklyScheduleSection() {
                                       .occurrenceRestoredNotice,
                                   )
                                 }
-                                className="min-h-8 px-2.5 py-1 rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs inline-flex items-center gap-1 whitespace-nowrap"
+                                className="rga-btn-secondary min-h-10 px-3 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap rga-focus-ring"
                               >
                                 <RotateCcw
-                                  className="w-3 h-3"
+                                  className="w-3.5 h-3.5"
                                   aria-hidden="true"
                                 />
-                                {
-                                  AR_STRINGS.weeklySchedule
-                                    .restoreOccurrenceAction
-                                }
+                                <span>
+                                  {
+                                    AR_STRINGS.weeklySchedule
+                                      .restoreOccurrenceAction
+                                  }
+                                </span>
                               </button>
                             )}
 
@@ -1111,7 +1238,7 @@ export function WeeklyScheduleSection() {
                                       .occurrenceDeletedNotice,
                                   )
                                 }
-                                className="min-h-8 px-2.5 py-1 rounded-md border border-rose-500/35 text-rose-200 hover:bg-rose-500/10 text-xs whitespace-nowrap"
+                                className="rga-btn-danger min-h-10 px-3 py-1.5 text-xs font-medium whitespace-nowrap rga-focus-ring"
                               >
                                 {
                                   AR_STRINGS.weeklySchedule
@@ -1131,14 +1258,15 @@ export function WeeklyScheduleSection() {
                       return (
                         <li
                           key={cancelled.exceptionId}
-                          className="rounded-lg border border-slate-800/60 bg-[#0B0F17]/60 p-3 flex flex-wrap items-center justify-between gap-2"
+                          className="rga-surface-muted border-[var(--status-warning-border)] p-4 flex flex-wrap items-center justify-between gap-3"
                         >
-                          <div className="space-y-0.5">
-                            <p className="text-xs sm:text-sm text-slate-400 line-through">
+                          <div className="space-y-1">
+                            <p className="text-xs sm:text-sm text-[var(--text-secondary)] line-through">
                               {subjectName} · {cancelled.lessonTitle}
                             </p>
-                            <p className="text-xs text-amber-300/90">
-                              {AR_STRINGS.weeklySchedule.cancelledMarker}
+                            <p className="text-xs font-medium text-[var(--status-warning)] inline-flex items-center gap-1.5">
+                              <Ban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{AR_STRINGS.weeklySchedule.cancelledMarker}</span>
                             </p>
                           </div>
                           <button
@@ -1150,10 +1278,12 @@ export function WeeklyScheduleSection() {
                                   .occurrenceRestoredNotice,
                               )
                             }
-                            className="min-h-8 px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs inline-flex items-center gap-1 whitespace-nowrap"
+                            className="rga-btn-secondary min-h-10 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap rga-focus-ring"
                           >
-                            <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                            {AR_STRINGS.weeklySchedule.restoreOccurrenceAction}
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {AR_STRINGS.weeklySchedule.restoreOccurrenceAction}
+                            </span>
                           </button>
                         </li>
                       );

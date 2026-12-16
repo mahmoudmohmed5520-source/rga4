@@ -1,15 +1,187 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * نظام التصميم المركزي — RGA3 — راجع
+ * شبكة مسافات 8px · انحناء موحّد 16px للبطاقات والأزرار · ظل سفلي خفيف (6px) للزر الأساسي فقط
+ */
+:root {
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-heading: "Lalezar", "IBM Plex Sans Arabic", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-card: 16px;
+  --radius-control: 16px;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+
+  /* الوضع الفاتح */
+  --bg-canvas: #FBF7F2;
+  --bg-sidebar: #F6EFE7;
+  --bg-card: #FFFFFF;
+  --bg-surface-muted: #FBF7F2;
+  --bg-input: #F6EFE7;
+  --bg-hover: rgba(122, 42, 58, 0.07);
+  --bg-active-soft: rgba(122, 42, 58, 0.11);
+  --border-subtle: #E9DFD6;
+  --border-strong: #D5C4B6;
+  --text-primary: #2B1B1F;
+  --text-secondary: #6E4F56;
+  --cta-primary-bg: #7A2A3A;
+  --cta-primary-hover: #64212F;
+  --cta-primary-text: #FFFFFF;
+  --cta-primary-shadow: 0 6px 0 rgba(74, 18, 32, 0.22);
+  --shadow-card: 0 2px 10px rgba(43, 27, 31, 0.05);
+  --focus-ring: #7A2A3A;
+  --accent-brand: #7A2A3A;
+
+  /* حالات متحققة التباين (>= 4.5:1 على خلفية البطاقة #FFFFFF والخلفية #FBF7F2) */
+  --status-success: #15803D;
+  --status-success-border: rgba(21, 128, 61, 0.40);
+  --status-warning: #B45309;
+  --status-warning-border: rgba(180, 83, 9, 0.42);
+  --status-danger: #B91C1C;
+  --status-danger-border: rgba(185, 28, 28, 0.42);
+
+  color-scheme: light;
+}
+
+:root.dark {
+  /* الوضع الغامق (الافتراضي: خمري داكن + ذهبي دافئ) */
+  --bg-canvas: #4A1220;
+  --bg-sidebar: #3F0F1B;
+  --bg-card: #5A1626;
+  --bg-surface-muted: #3D0E1A;
+  --bg-input: #3D0E1A;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active-soft: rgba(232, 196, 111, 0.16);
+  --border-subtle: #7A2A3A;
+  --border-strong: #9B3C4E;
+  --text-primary: #FFFFFF;
+  /* تم تحسينه من #AA8189 (3.94:1 على البطاقة و4.44:1 على الخلفية) إلى #C9A3AB (5.90:1 و6.66:1) */
+  --text-secondary: #C9A3AB;
+  --cta-primary-bg: #E8C46F;
+  --cta-primary-hover: #DFB85B;
+  --cta-primary-text: #2E2E30;
+  --cta-primary-shadow: 0 6px 0 rgba(25, 4, 10, 0.45);
+  --shadow-card: 0 4px 16px rgba(20, 3, 8, 0.22);
+  --focus-ring: #E8C46F;
+  --accent-brand: #E8C46F;
+
+  /* حالات متحققة التباين (>= 4.5:1 على #5A1626 و#4A1220) */
+  --status-success: #5FD3A0;
+  --status-success-border: rgba(95, 211, 160, 0.44);
+  --status-warning: #F6D58A;
+  --status-warning-border: rgba(246, 213, 138, 0.44);
+  --status-danger: #FF8A7A;
+  --status-danger-border: rgba(255, 138, 122, 0.46);
+
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
-    color-scheme: dark;
+    font-family: var(--font-body);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   body {
     overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-heading {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}
+
+.rga-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.rga-surface-muted {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.rga-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.rga-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.85;
+}
+
+.rga-input:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.rga-btn-primary {
+  background-color: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
+  border-radius: var(--radius-control);
+  box-shadow: var(--cta-primary-shadow);
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.rga-btn-primary:hover:not(:disabled) {
+  background-color: var(--cta-primary-hover);
+}
+
+.rga-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.rga-btn-secondary {
+  background-color: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.rga-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.rga-btn-danger {
+  background-color: transparent;
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+  border-radius: var(--radius-control);
+  transition: background-color 150ms ease;
+}
+
+.rga-btn-danger:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+}
+
+.rga-focus-ring:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .tabular-nums {
@@ -24,5 +196,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .rga-btn-primary:active:not(:disabled) {
+    transform: none !important;
   }
 }

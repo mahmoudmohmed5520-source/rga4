@@ -278,4 +278,163 @@ describe('منطق جدول الدروس الأسبوعي المتكرر وال�
     );
     expect(wrongDayCancel.ok).toBe(false);
   });
+
+  it('يرفض نقل حصة متكررة إلى تاريخ فجوة التوقيت الصيفي إذا ورثت وقتًا غير موجود دون تعديل الساعة', () => {
+    const recurring: RecurringClassRecord[] = [
+      {
+        id: 'rec-thu-night',
+        subjectId: 'sub-phys',
+        lessonTitle: 'مراجعة منتصف الليل',
+        daysOfWeek: [getStandardWeekday('2026-04-23')], // 4 = الخميس
+        time: '00:30',
+        createdAt: '2026-04-01T10:00:00Z',
+        updatedAt: '2026-04-01T10:00:00Z',
+      },
+    ];
+
+    // نقل الخميس 2026-04-23 إلى الجمعة 2026-04-24 دون تمرير ساعة جديدة -> يرث 00:30 غير الموجودة في القاهرة
+    const inheritedGap = validateClassExceptionInput(
+      {
+        type: 'modified',
+        recurringClassId: 'rec-thu-night',
+        originalDate: '2026-04-23',
+        overrideDate: '2026-04-24',
+      },
+      [physicsSubject],
+      recurring,
+      'Africa/Cairo',
+    );
+    expect(inheritedGap.ok).toBe(false);
+
+    // عند تعديل الساعة إلى 01:30 أو مسح الساعة (يوم كامل) يُقبل النقل
+    const validReschedule = validateClassExceptionInput(
+      {
+        type: 'modified',
+        recurringClassId: 'rec-thu-night',
+        originalDate: '2026-04-23',
+        overrideDate: '2026-04-24',
+        time: '01:30',
+      },
+      [physicsSubject],
+      recurring,
+      'Africa/Cairo',
+    );
+    expect(validReschedule.ok).toBe(true);
+
+    const validFullDayReschedule = validateClassExceptionInput(
+      {
+        type: 'modified',
+        recurringClassId: 'rec-thu-night',
+        originalDate: '2026-04-23',
+        overrideDate: '2026-04-24',
+        clearTime: true,
+      },
+      [physicsSubject],
+      recurring,
+      'Africa/Cairo',
+    );
+    expect(validFullDayReschedule.ok).toBe(true);
+  });
+
+  it('يوسم الحصة المتكررة الواقعة في فجوة التوقيت الصيفي (2026-04-24 00:30) دون تغييرها بصمت', () => {
+    const recurring: RecurringClassRecord[] = [
+      {
+        id: 'rec-fri-gap',
+        subjectId: 'sub-phys',
+        lessonTitle: 'حصة فجوة الصيفي',
+        daysOfWeek: [getStandardWeekday('2026-04-24')], // 5 = الجمعة
+        time: '00:30',
+        createdAt: '2026-04-01T10:00:00Z',
+        updatedAt: '2026-04-01T10:00:00Z',
+      },
+    ];
+
+    const cairoWeek = generateWeekSchedule({
+      anchorDate: '2026-04-24',
+      recurringClasses: recurring,
+      exceptions: [],
+      weekStartDay: 6,
+      timeZone: 'Africa/Cairo',
+    });
+    const fridayCairo = cairoWeek.days.find((d) => d.date === '2026-04-24');
+    expect(fridayCairo?.occurrences).toHaveLength(1);
+    expect(fridayCairo?.occurrences[0]).toMatchObject({
+      date: '2026-04-24',
+      time: '00:30', // لم تتغير بصمت
+      dstStatus: 'non_existent',
+    });
+    expect(fridayCairo?.occurrences[0].utcStartIso).toBeUndefined();
+
+    // نفس الحصة في منطقة زمنية بلا توقيت صيفي (Asia/Riyadh) تُعد عادية
+    const riyadhWeek = generateWeekSchedule({
+      anchorDate: '2026-04-24',
+      recurringClasses: recurring,
+      exceptions: [],
+      weekStartDay: 6,
+      timeZone: 'Asia/Riyadh',
+    });
+    const fridayRiyadh = riyadhWeek.days.find((d) => d.date === '2026-04-24');
+    expect(fridayRiyadh?.occurrences[0]).toMatchObject({
+      date: '2026-04-24',
+      time: '00:30',
+      dstStatus: 'normal',
+      utcStartIso: '2026-04-23T21:30:00.000Z',
+    });
+
+    // عند تعديل ذلك الموعد فقط إلى وقت صالح (01:30) يصبح عاديًا في القاهرة
+    const overriddenWeek = generateWeekSchedule({
+      anchorDate: '2026-04-24',
+      recurringClasses: recurring,
+      exceptions: [
+        {
+          id: 'exc-fix-gap',
+          recurringClassId: 'rec-fri-gap',
+          type: 'modified',
+          originalDate: '2026-04-24',
+          time: '01:30',
+          createdAt: '2026-04-10T10:00:00Z',
+        },
+      ],
+      weekStartDay: 6,
+      timeZone: 'Africa/Cairo',
+    });
+    const fridayFixed = overriddenWeek.days.find((d) => d.date === '2026-04-24');
+    expect(fridayFixed?.occurrences[0]).toMatchObject({
+      source: 'modified',
+      time: '01:30',
+      dstStatus: 'normal',
+      utcStartIso: '2026-04-23T22:30:00.000Z', // UTC+3 بعد بدء التوقيت الصيفي
+    });
+  });
+
+  it('يعرض الحصة المتكررة في ساعة متكررة عند انتهاء التوقيت الصيفي (2026-10-29 23:30) مرة واحدة بالحدوث الأول', () => {
+    const recurring: RecurringClassRecord[] = [
+      {
+        id: 'rec-thu-repeat',
+        subjectId: 'sub-math',
+        lessonTitle: 'حصة نهاية التوقيت الصيفي',
+        daysOfWeek: [getStandardWeekday('2026-10-29')], // 4 = الخميس
+        time: '23:30',
+        createdAt: '2026-10-01T10:00:00Z',
+        updatedAt: '2026-10-01T10:00:00Z',
+      },
+    ];
+
+    const cairoWeek = generateWeekSchedule({
+      anchorDate: '2026-10-29',
+      recurringClasses: recurring,
+      exceptions: [],
+      weekStartDay: 6,
+      timeZone: 'Africa/Cairo',
+    });
+    const thursday = cairoWeek.days.find((d) => d.date === '2026-10-29');
+    expect(thursday?.occurrences).toHaveLength(1); // مرة واحدة فقط دون تكرار
+    expect(thursday?.occurrences[0]).toMatchObject({
+      date: '2026-10-29',
+      time: '23:30',
+      dstStatus: 'repeated',
+      // الحدوث الأول (UTC+3): 23:30 - 3 ساعات = 20:30 UTC
+      utcStartIso: '2026-10-29T20:30:00.000Z',
+    });
+  });
 });

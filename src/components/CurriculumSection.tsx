@@ -1,13 +1,18 @@
-import {useEffect, useMemo, useState, type FormEvent} from 'react';
+import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   BookOpen,
-  Check,
+  CheckCircle2,
+  CircleDashed,
+  Clock,
   FolderOpen,
   GraduationCap,
   Layers,
   Pencil,
   Plus,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
 import {
   createLesson,
@@ -49,12 +54,49 @@ function getDifficultyLabel(difficulty?: SubjectDifficulty): string {
   }
 }
 
+function getLessonStatusIcon(status: LessonStatus) {
+  if (status === 'مكتمل ومتقن') {
+    return (
+      <CheckCircle2
+        className="w-4 h-4 text-[var(--status-success)] shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  if (status === 'يحتاج إلى مراجعة') {
+    return (
+      <AlertTriangle
+        className="w-4 h-4 text-[var(--status-warning)] shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  if (status === 'لم يبدأ') {
+    return (
+      <CircleDashed
+        className="w-4 h-4 text-[var(--text-secondary)] shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <Clock
+      className="w-4 h-4 text-[var(--accent-brand)] shrink-0"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function CurriculumSection() {
   const [loading, setLoading] = useState(true);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [units, setUnits] = useState<UnitRecord[]>([]);
   const [lessons, setLessons] = useState<LessonRecord[]>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+
+  const subjectNameInputRef = useRef<HTMLInputElement | null>(null);
+  const unitTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const lessonTitleInputRef = useRef<HTMLInputElement | null>(null);
 
   // حالة الملف الدراسي
   const [stage, setStage] = useState('');
@@ -432,8 +474,9 @@ export function CurriculumSection() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-800/80 bg-[#121824] p-6 text-sm text-slate-300">
-        {AR_STRINGS.curriculum.pageLoading}
+      <div className="rga-card p-6 text-sm text-[var(--text-secondary)] flex items-center gap-2">
+        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{AR_STRINGS.curriculum.pageLoading}</span>
       </div>
     );
   }
@@ -443,21 +486,21 @@ export function CurriculumSection() {
       {/* 1. الملف الدراسي والأهداف */}
       <section
         aria-labelledby="student-profile-heading"
-        className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-5"
+        className="rga-card p-6 space-y-6"
       >
         <div className="flex items-start gap-3">
           <GraduationCap
-            className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"
+            className="w-5 h-5 text-[var(--accent-brand)] shrink-0 mt-1"
             aria-hidden="true"
           />
           <div className="space-y-1">
             <h2
               id="student-profile-heading"
-              className="text-lg font-semibold text-slate-100"
+              className="text-xl text-[var(--text-primary)]"
             >
               {AR_STRINGS.curriculum.profileTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
               {AR_STRINGS.curriculum.profileSubtitle}
             </p>
           </div>
@@ -465,10 +508,10 @@ export function CurriculumSection() {
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="profile-stage"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.profileStageLabel}
               </label>
@@ -478,14 +521,14 @@ export function CurriculumSection() {
                 value={stage}
                 onChange={(e) => setStage(e.target.value)}
                 placeholder={AR_STRINGS.curriculum.profileStagePlaceholder}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="profile-grade"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.profileGradeLabel}
               </label>
@@ -495,14 +538,14 @@ export function CurriculumSection() {
                 value={grade}
                 onChange={(e) => setGrade(e.target.value)}
                 placeholder={AR_STRINGS.curriculum.profileGradePlaceholder}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="profile-system"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.profileSystemLabel}
               </label>
@@ -512,14 +555,14 @@ export function CurriculumSection() {
                 value={educationSystem}
                 onChange={(e) => setEducationSystem(e.target.value)}
                 placeholder={AR_STRINGS.curriculum.profileSystemPlaceholder}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="profile-daily-minutes"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.profileDailyTargetLabel}
               </label>
@@ -530,14 +573,14 @@ export function CurriculumSection() {
                 max={960}
                 value={dailyTargetMinutes}
                 onChange={(e) => setDailyTargetMinutes(e.target.value)}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="profile-weekly-hours"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.profileWeeklyTargetLabel}
               </label>
@@ -549,7 +592,7 @@ export function CurriculumSection() {
                 step={0.5}
                 value={weeklyGoalHours}
                 onChange={(e) => setWeeklyGoalHours(e.target.value)}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -557,28 +600,31 @@ export function CurriculumSection() {
           {profileErrors.length > 0 && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs sm:text-sm text-rose-200 space-y-1"
+              className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs sm:text-sm text-[var(--status-danger)] space-y-1"
             >
               {profileErrors.map((err) => (
-                <p key={err}>{err}</p>
+                <p key={err} className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{err}</span>
+                </p>
               ))}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="submit"
               disabled={savingProfile}
-              className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="rga-btn-primary min-h-11 px-6 py-2 disabled:opacity-50 text-sm font-semibold whitespace-nowrap shrink-0 rga-focus-ring"
             >
               {savingProfile
                 ? AR_STRINGS.common.saving
                 : AR_STRINGS.curriculum.profileSaveButton}
             </button>
             {profileNotice && (
-              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-emerald-300">
-                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {profileNotice}
+              <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--status-success)]">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{profileNotice}</span>
               </span>
             )}
           </div>
@@ -590,21 +636,21 @@ export function CurriculumSection() {
         {/* عمود المواد الدراسية */}
         <section
           aria-labelledby="subjects-list-heading"
-          className="lg:col-span-5 rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-5"
+          className="lg:col-span-5 rga-card p-6 space-y-6"
         >
           <div className="flex items-start gap-3">
             <BookOpen
-              className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"
+              className="w-5 h-5 text-[var(--accent-brand)] shrink-0 mt-1"
               aria-hidden="true"
             />
             <div className="space-y-1">
               <h2
                 id="subjects-list-heading"
-                className="text-lg font-semibold text-slate-100"
+                className="text-xl text-[var(--text-primary)]"
               >
                 {AR_STRINGS.curriculum.subjectsTitle}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400">
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
                 {AR_STRINGS.curriculum.subjectsSubtitle}
               </p>
             </div>
@@ -612,36 +658,37 @@ export function CurriculumSection() {
 
           <form
             onSubmit={handleSubmitSubject}
-            className="space-y-3 pt-4 border-t border-slate-800/80"
+            className="space-y-4 pt-4 border-t border-[var(--border-subtle)]"
           >
-            <h3 className="text-sm font-semibold text-slate-200">
+            <h3 className="text-lg text-[var(--text-primary)]">
               {editingSubjectId
                 ? AR_STRINGS.curriculum.editSubjectTitle
                 : AR_STRINGS.curriculum.addSubjectTitle}
             </h3>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="subject-name"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
               >
                 {AR_STRINGS.curriculum.subjectNameLabel}
               </label>
               <input
+                ref={subjectNameInputRef}
                 id="subject-name"
                 type="text"
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 placeholder={AR_STRINGS.curriculum.subjectNamePlaceholder}
-                className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="rga-input w-full min-h-11 px-4 py-2 text-sm"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <label
                   htmlFor="subject-difficulty"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   {AR_STRINGS.curriculum.subjectDifficultyLabel}
                 </label>
@@ -649,7 +696,7 @@ export function CurriculumSection() {
                   id="subject-difficulty"
                   value={subjectDifficulty}
                   onChange={(e) => setSubjectDifficulty(e.target.value)}
-                  className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                 >
                   <option value="">
                     {AR_STRINGS.curriculum.difficultyLabels.unspecified}
@@ -666,10 +713,10 @@ export function CurriculumSection() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label
                   htmlFor="subject-notes"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   {AR_STRINGS.curriculum.subjectNotesLabel}
                 </label>
@@ -679,7 +726,7 @@ export function CurriculumSection() {
                   value={subjectNotes}
                   onChange={(e) => setSubjectNotes(e.target.value)}
                   placeholder={AR_STRINGS.curriculum.subjectNotesPlaceholder}
-                  className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                 />
               </div>
             </div>
@@ -687,48 +734,66 @@ export function CurriculumSection() {
             {subjectErrors.length > 0 && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200 space-y-1"
+                className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs text-[var(--status-danger)] space-y-1"
               >
                 {subjectErrors.map((err) => (
-                  <p key={err}>{err}</p>
+                  <p key={err} className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{err}</span>
+                  </p>
                 ))}
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-4">
               <button
                 type="submit"
-                className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="rga-btn-primary min-h-11 px-4 py-2 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 rga-focus-ring"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {editingSubjectId
-                  ? AR_STRINGS.curriculum.subjectSaveButton
-                  : AR_STRINGS.curriculum.subjectAddButton}
+                <span>
+                  {editingSubjectId
+                    ? AR_STRINGS.curriculum.subjectSaveButton
+                    : AR_STRINGS.curriculum.subjectAddButton}
+                </span>
               </button>
 
               {editingSubjectId && (
                 <button
                   type="button"
                   onClick={resetSubjectForm}
-                  className="min-h-10 px-3 py-2 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800/70 text-sm transition-colors whitespace-nowrap shrink-0"
+                  className="rga-btn-secondary min-h-11 px-4 py-2 text-sm whitespace-nowrap shrink-0 rga-focus-ring"
                 >
                   {AR_STRINGS.common.cancel}
                 </button>
               )}
 
               {subjectNotice && (
-                <span className="text-xs text-emerald-300">{subjectNotice}</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success)]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{subjectNotice}</span>
+                </span>
               )}
             </div>
           </form>
 
-          <div className="pt-4 border-t border-slate-800/80 space-y-2">
+          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-4">
             {subjects.length === 0 ? (
-              <p className="text-sm text-slate-400 leading-relaxed">
-                {AR_STRINGS.curriculum.subjectEmptyState}
-              </p>
+              <div className="rga-surface-muted p-4 space-y-4">
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {AR_STRINGS.curriculum.subjectEmptyState}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => subjectNameInputRef.current?.focus()}
+                  className="rga-btn-secondary min-h-11 px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 rga-focus-ring"
+                >
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{AR_STRINGS.curriculum.subjectEmptyCta}</span>
+                </button>
+              </div>
             ) : (
-              <ul className="divide-y divide-slate-800/70">
+              <ul className="space-y-4">
                 {subjects.map((subject) => {
                   const subUnits = units.filter(
                     (u) => u.subjectId === subject.id,
@@ -739,14 +804,15 @@ export function CurriculumSection() {
                   const progress = computeSubjectProgress(subLessons);
                   const isSelected = selectedSubjectId === subject.id;
                   const isDeleting = confirmDeleteSubjectId === subject.id;
+                  const progressPercent = progress.completionPercent ?? 0;
 
                   return (
-                    <li key={subject.id} className="py-3 first:pt-0 last:pb-0">
+                    <li key={subject.id}>
                       <div
-                        className={`rounded-lg p-3 transition-colors ${
+                        className={`rounded-2xl border p-4 transition-colors ${
                           isSelected
-                            ? 'bg-emerald-500/10'
-                            : 'hover:bg-slate-800/40'
+                            ? 'bg-[var(--bg-card)] border-2 border-[var(--accent-brand)]'
+                            : 'bg-[var(--bg-surface-muted)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -757,23 +823,68 @@ export function CurriculumSection() {
                               resetUnitForm();
                               resetLessonForm();
                             }}
-                            className="text-start flex-1 min-w-0 space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded"
+                            className="text-start flex-1 min-w-0 space-y-2 rounded-2xl rga-focus-ring"
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span
                                 className={`text-sm font-semibold truncate ${
                                   isSelected
-                                    ? 'text-emerald-300'
-                                    : 'text-slate-100'
+                                    ? 'text-[var(--accent-brand)]'
+                                    : 'text-[var(--text-primary)]'
                                 }`}
                               >
                                 {subject.name}
                               </span>
-                              <span className="text-xs text-slate-300 tabular-nums shrink-0">
-                                {progress.displayLabel}
+
+                              <span
+                                className={`inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums shrink-0 ${
+                                  progress.totalLessons === 0
+                                    ? 'text-[var(--text-secondary)]'
+                                    : progressPercent === 100
+                                      ? 'text-[var(--status-success)]'
+                                      : 'text-[var(--accent-brand)]'
+                                }`}
+                              >
+                                {progress.totalLessons === 0 ? (
+                                  <CircleDashed
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : progressPercent === 100 ? (
+                                  <CheckCircle2
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <TrendingUp
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>
+                                  {AR_STRINGS.curriculum.progressStatusPrefix}{' '}
+                                  {progress.displayLabel}
+                                </span>
                               </span>
                             </div>
-                            <p className="text-xs text-slate-400 tabular-nums">
+
+                            {progress.totalLessons > 0 && (
+                              <div
+                                className="w-full h-2 rounded-full bg-[var(--bg-input)] border border-[var(--border-subtle)] overflow-hidden"
+                                aria-hidden="true"
+                              >
+                                <div
+                                  className={`h-full rounded-full ${
+                                    progressPercent === 100
+                                      ? 'bg-[var(--status-success)]'
+                                      : 'bg-[var(--accent-brand)]'
+                                  }`}
+                                  style={{width: `${progressPercent}%`}}
+                                />
+                              </div>
+                            )}
+
+                            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                               {AR_STRINGS.curriculum.subjectStatsLine(
                                 subUnits.length,
                                 subLessons.length,
@@ -788,7 +899,7 @@ export function CurriculumSection() {
                               type="button"
                               onClick={() => handleStartEditSubject(subject)}
                               aria-label={`${AR_STRINGS.common.edit} ${subject.name}`}
-                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                              className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                             >
                               <Pencil className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -800,7 +911,7 @@ export function CurriculumSection() {
                                 )
                               }
                               aria-label={`${AR_STRINGS.common.delete} ${subject.name}`}
-                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                              className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--status-danger)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                             >
                               <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -808,13 +919,19 @@ export function CurriculumSection() {
                         </div>
 
                         {isDeleting && (
-                          <div className="mt-3 pt-3 border-t border-rose-500/30 space-y-2">
-                            <p className="text-xs text-rose-200 leading-relaxed">
-                              {AR_STRINGS.curriculum.subjectDeleteWarning(
-                                subject.name,
-                                subUnits.length,
-                                subLessons.length,
-                              )}
+                          <div className="mt-4 pt-4 border-t border-[var(--status-danger-border)] space-y-3">
+                            <p className="text-xs text-[var(--status-danger)] leading-relaxed flex items-start gap-2">
+                              <AlertTriangle
+                                className="w-4 h-4 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {AR_STRINGS.curriculum.subjectDeleteWarning(
+                                  subject.name,
+                                  subUnits.length,
+                                  subLessons.length,
+                                )}
+                              </span>
                             </p>
                             <div className="flex items-center gap-2">
                               <button
@@ -822,14 +939,14 @@ export function CurriculumSection() {
                                 onClick={() =>
                                   void handleConfirmDeleteSubject(subject.id)
                                 }
-                                className="min-h-8 px-3 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-semibold whitespace-nowrap"
+                                className="rga-btn-danger min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
                               >
                                 {AR_STRINGS.common.confirmDelete}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteSubjectId(null)}
-                                className="min-h-8 px-3 py-1 rounded-md border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                                className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
                               >
                                 {AR_STRINGS.common.cancel}
                               </button>
@@ -848,29 +965,43 @@ export function CurriculumSection() {
         {/* عمود تفاصيل المادة: الوحدات والدروس */}
         <section className="lg:col-span-7 space-y-6">
           {!selectedSubject ? (
-            <div className="rounded-xl border border-slate-800/80 bg-[#121824] p-6 text-sm text-slate-400 flex items-center gap-3">
-              <FolderOpen
-                className="w-5 h-5 text-slate-500 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{AR_STRINGS.curriculum.subjectEmptyState}</span>
+            <div className="rga-card p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <FolderOpen
+                  className="w-5 h-5 text-[var(--accent-brand)] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {AR_STRINGS.curriculum.subjectEmptyState}
+                </p>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => subjectNameInputRef.current?.focus()}
+                  className="rga-btn-primary min-h-11 px-6 py-2 text-sm font-semibold inline-flex items-center gap-2 rga-focus-ring"
+                >
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{AR_STRINGS.curriculum.subjectEmptyCta}</span>
+                </button>
+              </div>
             </div>
           ) : (
             <>
               {/* قسم الوحدات */}
               <section
                 aria-labelledby="units-heading"
-                className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-4"
+                className="rga-card p-6 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Layers
-                      className="w-5 h-5 text-emerald-400 shrink-0"
+                      className="w-5 h-5 text-[var(--accent-brand)] shrink-0"
                       aria-hidden="true"
                     />
                     <h2
                       id="units-heading"
-                      className="text-base sm:text-lg font-semibold text-slate-100"
+                      className="text-xl text-[var(--text-primary)]"
                     >
                       {AR_STRINGS.curriculum.selectedSubjectHeader(
                         selectedSubject.name,
@@ -882,29 +1013,30 @@ export function CurriculumSection() {
 
                 <form
                   onSubmit={handleSubmitUnit}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
                 >
-                  <div className="sm:col-span-7 space-y-1.5">
+                  <div className="sm:col-span-6 space-y-2">
                     <label
                       htmlFor="unit-title"
-                      className="block text-xs font-medium text-slate-300"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
                     >
                       {AR_STRINGS.curriculum.unitTitleLabel}
                     </label>
                     <input
+                      ref={unitTitleInputRef}
                       id="unit-title"
                       type="text"
                       value={unitTitle}
                       onChange={(e) => setUnitTitle(e.target.value)}
                       placeholder={AR_STRINGS.curriculum.unitTitlePlaceholder}
-                      className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                     />
                   </div>
 
-                  <div className="sm:col-span-2 space-y-1.5">
+                  <div className="sm:col-span-2 space-y-2">
                     <label
                       htmlFor="unit-order"
-                      className="block text-xs font-medium text-slate-300"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
                     >
                       {AR_STRINGS.curriculum.unitOrderLabel}
                     </label>
@@ -915,14 +1047,14 @@ export function CurriculumSection() {
                       value={unitOrder}
                       onChange={(e) => setUnitOrder(e.target.value)}
                       placeholder={String(selectedSubjectUnits.length + 1)}
-                      className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                     />
                   </div>
 
-                  <div className="sm:col-span-3 flex items-center gap-2">
+                  <div className="sm:col-span-4 flex items-center gap-2">
                     <button
                       type="submit"
-                      className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-slate-100 text-sm font-medium transition-colors whitespace-nowrap"
+                      className="rga-btn-secondary w-full min-h-11 px-4 py-2 text-sm font-semibold whitespace-nowrap rga-focus-ring"
                     >
                       {editingUnitId
                         ? AR_STRINGS.curriculum.unitSaveButton
@@ -932,7 +1064,7 @@ export function CurriculumSection() {
                       <button
                         type="button"
                         onClick={resetUnitForm}
-                        className="min-h-10 px-3 py-2 rounded-lg border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                        className="rga-btn-secondary min-h-11 px-4 py-2 text-xs whitespace-nowrap rga-focus-ring"
                       >
                         {AR_STRINGS.common.cancel}
                       </button>
@@ -943,24 +1075,40 @@ export function CurriculumSection() {
                 {unitErrors.length > 0 && (
                   <div
                     role="alert"
-                    className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200 space-y-1"
+                    className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs text-[var(--status-danger)] space-y-1"
                   >
                     {unitErrors.map((err) => (
-                      <p key={err}>{err}</p>
+                      <p key={err} className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{err}</span>
+                      </p>
                     ))}
                   </div>
                 )}
 
                 {unitNotice && (
-                  <p className="text-xs text-emerald-300">{unitNotice}</p>
+                  <p className="text-xs font-medium text-[var(--status-success)] inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{unitNotice}</span>
+                  </p>
                 )}
 
                 {selectedSubjectUnits.length === 0 ? (
-                  <p className="text-xs sm:text-sm text-slate-400">
-                    {AR_STRINGS.curriculum.unitsEmptyState}
-                  </p>
+                  <div className="rga-surface-muted p-4 flex flex-wrap items-center justify-between gap-4">
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                      {AR_STRINGS.curriculum.unitsEmptyState}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => unitTitleInputRef.current?.focus()}
+                      className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 rga-focus-ring"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{AR_STRINGS.curriculum.unitEmptyCta}</span>
+                    </button>
+                  </div>
                 ) : (
-                  <ul className="divide-y divide-slate-800/70">
+                  <ul className="divide-y divide-[var(--border-subtle)]">
                     {selectedSubjectUnits.map((unit) => {
                       const unitLessonCount = selectedSubjectLessons.filter(
                         (l) => l.unitId === unit.id,
@@ -968,13 +1116,13 @@ export function CurriculumSection() {
                       const isDeletingUnit = confirmDeleteUnitId === unit.id;
 
                       return (
-                        <li key={unit.id} className="py-2.5 space-y-2">
+                        <li key={unit.id} className="py-3 space-y-2">
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
-                              <span className="text-xs font-mono text-slate-400 tabular-nums me-2">
+                              <span className="text-xs font-mono text-[var(--text-secondary)] tabular-nums me-2">
                                 #{unit.order}
                               </span>
-                              <span className="text-sm font-medium text-slate-100">
+                              <span className="text-sm font-medium text-[var(--text-primary)]">
                                 {unit.title}
                               </span>
                             </div>
@@ -983,9 +1131,9 @@ export function CurriculumSection() {
                                 type="button"
                                 onClick={() => handleStartEditUnit(unit)}
                                 aria-label={`${AR_STRINGS.curriculum.unitEditButton} ${unit.title}`}
-                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+                                className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                               >
-                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -995,20 +1143,23 @@ export function CurriculumSection() {
                                   )
                                 }
                                 aria-label={`${AR_STRINGS.common.delete} ${unit.title}`}
-                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10"
+                                className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--status-danger)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                               >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
 
                           {isDeletingUnit && (
-                            <div className="pt-2 border-t border-rose-500/30 flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs text-rose-200">
-                                {AR_STRINGS.curriculum.unitDeleteWarning(
-                                  unit.title,
-                                  unitLessonCount,
-                                )}
+                            <div className="pt-3 border-t border-[var(--status-danger-border)] flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs text-[var(--status-danger)] inline-flex items-center gap-1.5">
+                                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {AR_STRINGS.curriculum.unitDeleteWarning(
+                                    unit.title,
+                                    unitLessonCount,
+                                  )}
+                                </span>
                               </p>
                               <div className="flex items-center gap-2 shrink-0">
                                 <button
@@ -1016,14 +1167,14 @@ export function CurriculumSection() {
                                   onClick={() =>
                                     void handleConfirmDeleteUnit(unit.id)
                                   }
-                                  className="min-h-8 px-3 py-1 rounded-md bg-rose-500/20 text-rose-200 text-xs font-semibold whitespace-nowrap"
+                                  className="rga-btn-danger min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
                                 >
                                   {AR_STRINGS.common.confirmDelete}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteUnitId(null)}
-                                  className="min-h-8 px-3 py-1 rounded-md border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                                  className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
                                 >
                                   {AR_STRINGS.common.cancel}
                                 </button>
@@ -1040,16 +1191,16 @@ export function CurriculumSection() {
               {/* قسم الدروس */}
               <section
                 aria-labelledby="lessons-heading"
-                className="rounded-xl border border-slate-800/80 bg-[#121824] p-5 sm:p-6 space-y-5"
+                className="rga-card p-6 space-y-6"
               >
                 <div className="space-y-1">
                   <h2
                     id="lessons-heading"
-                    className="text-base sm:text-lg font-semibold text-slate-100"
+                    className="text-xl text-[var(--text-primary)]"
                   >
                     {AR_STRINGS.curriculum.lessonsTitle}
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {AR_STRINGS.curriculum.lessonDefaultStatusHint}{' '}
                     {AR_STRINGS.curriculum.lessonDateHint}
                   </p>
@@ -1057,36 +1208,37 @@ export function CurriculumSection() {
 
                 <form
                   onSubmit={handleSubmitLesson}
-                  className="space-y-4 pt-3 border-t border-slate-800/80"
+                  className="space-y-4 pt-4 border-t border-[var(--border-subtle)]"
                 >
-                  <h3 className="text-sm font-semibold text-slate-200">
+                  <h3 className="text-lg text-[var(--text-primary)]">
                     {editingLessonId
                       ? AR_STRINGS.curriculum.editLessonTitle
                       : AR_STRINGS.curriculum.addLessonTitle}
                   </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-title"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonTitleLabel}
                       </label>
                       <input
+                        ref={lessonTitleInputRef}
                         id="lesson-title"
                         type="text"
                         value={lessonTitle}
                         onChange={(e) => setLessonTitle(e.target.value)}
                         placeholder={AR_STRINGS.curriculum.lessonTitlePlaceholder}
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-unit"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonUnitLabel}
                       </label>
@@ -1094,7 +1246,7 @@ export function CurriculumSection() {
                         id="lesson-unit"
                         value={lessonUnitId}
                         onChange={(e) => setLessonUnitId(e.target.value)}
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                       >
                         <option value="">
                           {AR_STRINGS.curriculum.lessonNoUnitOption}
@@ -1107,10 +1259,10 @@ export function CurriculumSection() {
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-status"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonStatusLabel}
                       </label>
@@ -1120,7 +1272,7 @@ export function CurriculumSection() {
                         onChange={(e) =>
                           setLessonStatus(e.target.value as LessonStatus)
                         }
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                       >
                         {LESSON_STATUSES.map((statusOption) => (
                           <option key={statusOption} value={statusOption}>
@@ -1130,10 +1282,10 @@ export function CurriculumSection() {
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-estimated-minutes"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonEstimatedMinutesLabel}
                       </label>
@@ -1146,14 +1298,14 @@ export function CurriculumSection() {
                         onChange={(e) =>
                           setLessonEstimatedMinutes(e.target.value)
                         }
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-target-date"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonTargetDateLabel}
                       </label>
@@ -1169,14 +1321,14 @@ export function CurriculumSection() {
                           }
                         }}
                         dir="ltr"
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 text-sm tabular-nums"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label
                         htmlFor="lesson-target-time"
-                        className="block text-xs font-medium text-slate-300"
+                        className="block text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {AR_STRINGS.curriculum.lessonTargetTimeLabel}
                       </label>
@@ -1187,15 +1339,15 @@ export function CurriculumSection() {
                         disabled={!lessonTargetDate}
                         onChange={(e) => setLessonTargetTime(e.target.value)}
                         dir="ltr"
-                        className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] disabled:opacity-45 text-sm text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        className="rga-input w-full min-h-11 px-4 py-2 disabled:opacity-45 text-sm tabular-nums"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <label
                       htmlFor="lesson-notes"
-                      className="block text-xs font-medium text-slate-300"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
                     >
                       {AR_STRINGS.curriculum.lessonNotesLabel}
                     </label>
@@ -1204,57 +1356,73 @@ export function CurriculumSection() {
                       type="text"
                       value={lessonNotes}
                       onChange={(e) => setLessonNotes(e.target.value)}
-                      className="w-full min-h-10 px-3 py-2 rounded-lg border border-slate-700 bg-[#0B0F17] text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      className="rga-input w-full min-h-11 px-4 py-2 text-sm"
                     />
                   </div>
 
                   {lessonErrors.length > 0 && (
                     <div
                       role="alert"
-                      className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200 space-y-1"
+                      className="rga-surface-muted border-[var(--status-danger-border)] p-4 text-xs text-[var(--status-danger)] space-y-1"
                     >
                       {lessonErrors.map((err) => (
-                        <p key={err}>{err}</p>
+                        <p key={err} className="flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{err}</span>
+                        </p>
                       ))}
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-4">
                     <button
                       type="submit"
-                      className="min-h-10 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                      className="rga-btn-primary min-h-11 px-6 py-2 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 rga-focus-ring"
                     >
                       <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      {editingLessonId
-                        ? AR_STRINGS.curriculum.lessonSaveButton
-                        : AR_STRINGS.curriculum.lessonAddButton}
+                      <span>
+                        {editingLessonId
+                          ? AR_STRINGS.curriculum.lessonSaveButton
+                          : AR_STRINGS.curriculum.lessonAddButton}
+                      </span>
                     </button>
 
                     {editingLessonId && (
                       <button
                         type="button"
                         onClick={resetLessonForm}
-                        className="min-h-10 px-3 py-2 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800/70 text-sm whitespace-nowrap"
+                        className="rga-btn-secondary min-h-11 px-4 py-2 text-sm whitespace-nowrap rga-focus-ring"
                       >
                         {AR_STRINGS.common.cancel}
                       </button>
                     )}
 
                     {lessonNotice && (
-                      <span className="text-xs text-emerald-300">
-                        {lessonNotice}
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success)]">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{lessonNotice}</span>
                       </span>
                     )}
                   </div>
                 </form>
 
-                <div className="pt-4 border-t border-slate-800/80">
+                <div className="pt-4 border-t border-[var(--border-subtle)]">
                   {selectedSubjectLessons.length === 0 ? (
-                    <p className="text-sm text-slate-400">
-                      {AR_STRINGS.curriculum.lessonsEmptyState}
-                    </p>
+                    <div className="rga-surface-muted p-4 flex flex-wrap items-center justify-between gap-4">
+                      <p className="text-sm text-[var(--text-secondary)]">
+                        {AR_STRINGS.curriculum.lessonsEmptyState}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => lessonTitleInputRef.current?.focus()}
+                        className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 rga-focus-ring"
+                      >
+                        <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{AR_STRINGS.curriculum.lessonEmptyCta}</span>
+                      </button>
+                    </div>
                   ) : (
-                    <ul className="divide-y divide-slate-800/70">
+                    <ul className="divide-y divide-[var(--border-subtle)]">
                       {selectedSubjectLessons.map((lesson) => {
                         const unit = lesson.unitId
                           ? unitMap.get(lesson.unitId)
@@ -1263,13 +1431,14 @@ export function CurriculumSection() {
                           confirmDeleteLessonId === lesson.id;
 
                         return (
-                          <li key={lesson.id} className="py-3 space-y-2">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <li key={lesson.id} className="py-4 space-y-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                               <div className="space-y-1 min-w-0">
-                                <p className="text-sm font-medium text-slate-100">
-                                  {lesson.title}
+                                <p className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                                  {getLessonStatusIcon(lesson.status)}
+                                  <span>{lesson.title}</span>
                                 </p>
-                                <p className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                                <p className="text-xs text-[var(--text-secondary)] flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
                                   <span>
                                     {unit
                                       ? `#${unit.order} ${unit.title}`
@@ -1291,7 +1460,7 @@ export function CurriculumSection() {
                                   )}
                                 </p>
                                 {lesson.notes && (
-                                  <p className="text-xs text-slate-500">
+                                  <p className="text-xs text-[var(--text-secondary)]">
                                     {lesson.notes}
                                   </p>
                                 )}
@@ -1307,7 +1476,7 @@ export function CurriculumSection() {
                                       e.target.value as LessonStatus,
                                     )
                                   }
-                                  className="min-h-9 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0B0F17] text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                                  className="rga-input min-h-11 px-3 py-1.5 text-xs"
                                 >
                                   {LESSON_STATUSES.map((statusOption) => (
                                     <option key={statusOption} value={statusOption}>
@@ -1320,10 +1489,10 @@ export function CurriculumSection() {
                                   type="button"
                                   onClick={() => handleStartEditLesson(lesson)}
                                   aria-label={`${AR_STRINGS.common.edit} ${lesson.title}`}
-                                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+                                  className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                                 >
                                   <Pencil
-                                    className="w-3.5 h-3.5"
+                                    className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 </button>
@@ -1336,10 +1505,10 @@ export function CurriculumSection() {
                                     )
                                   }
                                   aria-label={`${AR_STRINGS.common.delete} ${lesson.title}`}
-                                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10"
+                                  className="w-11 h-11 inline-flex items-center justify-center rounded-2xl text-[var(--text-secondary)] hover:text-[var(--status-danger)] hover:bg-[var(--bg-hover)] rga-focus-ring"
                                 >
                                   <Trash2
-                                    className="w-3.5 h-3.5"
+                                    className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 </button>
@@ -1347,11 +1516,14 @@ export function CurriculumSection() {
                             </div>
 
                             {isDeletingLesson && (
-                              <div className="pt-2 border-t border-rose-500/30 flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs text-rose-200">
-                                  {AR_STRINGS.curriculum.lessonDeleteWarning(
-                                    lesson.title,
-                                  )}
+                              <div className="pt-3 border-t border-[var(--status-danger-border)] flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs text-[var(--status-danger)] inline-flex items-center gap-1.5">
+                                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {AR_STRINGS.curriculum.lessonDeleteWarning(
+                                      lesson.title,
+                                    )}
+                                  </span>
                                 </p>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <button
@@ -1359,7 +1531,7 @@ export function CurriculumSection() {
                                     onClick={() =>
                                       void handleConfirmDeleteLesson(lesson.id)
                                     }
-                                    className="min-h-8 px-3 py-1 rounded-md bg-rose-500/20 text-rose-200 text-xs font-semibold whitespace-nowrap"
+                                    className="rga-btn-danger min-h-10 px-4 py-1.5 text-xs font-semibold whitespace-nowrap rga-focus-ring"
                                   >
                                     {AR_STRINGS.common.confirmDelete}
                                   </button>
@@ -1368,7 +1540,7 @@ export function CurriculumSection() {
                                     onClick={() =>
                                       setConfirmDeleteLessonId(null)
                                     }
-                                    className="min-h-8 px-3 py-1 rounded-md border border-slate-700 text-slate-300 text-xs whitespace-nowrap"
+                                    className="rga-btn-secondary min-h-10 px-4 py-1.5 text-xs whitespace-nowrap rga-focus-ring"
                                   >
                                     {AR_STRINGS.common.cancel}
                                   </button>

@@ -109,7 +109,7 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
     ]);
   });
 
-  it('يُهيئ حقلي timeZone وweekStartDay في appSettings بالقيم الافتراضية دون الكتابة فوق قيم المستخدم', async () => {
+  it('يُهيئ حقول timeZone وweekStartDay وtheme في appSettings بالقيم الافتراضية دون الكتابة فوق قيم المستخدم', async () => {
     const memoryMap = new Map<string, AppSettingRecord>();
     const store: AppSettingsStoreLike = {
       get: async (key) => memoryMap.get(key),
@@ -126,6 +126,7 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
     expect(firstRun.addedKeys).toEqual([
       APP_SETTING_KEYS.timeZone,
       APP_SETTING_KEYS.weekStartDay,
+      APP_SETTING_KEYS.theme,
     ]);
     expect(memoryMap.get(APP_SETTING_KEYS.timeZone)?.value).toBe(
       DEFAULT_APP_SETTINGS.timeZone,
@@ -133,8 +134,11 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
     expect(memoryMap.get(APP_SETTING_KEYS.weekStartDay)?.value).toBe(
       DEFAULT_APP_SETTINGS.weekStartDay,
     );
+    expect(memoryMap.get(APP_SETTING_KEYS.theme)?.value).toBe(
+      DEFAULT_APP_SETTINGS.theme,
+    );
 
-    // محاكاة تغيير المستخدم للإعدادين لاحقًا ثم إعادة التشغيل
+    // محاكاة تغيير المستخدم للإعدادات لاحقًا ثم إعادة التشغيل
     await store.put({
       key: APP_SETTING_KEYS.timeZone,
       value: 'Asia/Riyadh',
@@ -145,6 +149,11 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
       value: 0,
       updatedAt: '2026-12-15T11:00:00.000Z',
     });
+    await store.put({
+      key: APP_SETTING_KEYS.theme,
+      value: 'light',
+      updatedAt: '2026-12-15T11:00:00.000Z',
+    });
 
     const secondRun = await ensureDefaultAppSettingsInStore(
       store,
@@ -153,5 +162,6 @@ describe('بنية قاعدة البيانات ودالة التصدير الت�
     expect(secondRun.addedKeys).toEqual([]);
     expect(memoryMap.get(APP_SETTING_KEYS.timeZone)?.value).toBe('Asia/Riyadh');
     expect(memoryMap.get(APP_SETTING_KEYS.weekStartDay)?.value).toBe(0);
+    expect(memoryMap.get(APP_SETTING_KEYS.theme)?.value).toBe('light');
   });
 });
